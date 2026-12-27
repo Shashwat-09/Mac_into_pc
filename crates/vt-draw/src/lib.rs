@@ -12,7 +12,7 @@ mod shade;
 mod text;
 mod window;
 
-pub use canvas::{render, render_shown, Canvas};
+pub use canvas::{forget, render, render_shown, Canvas};
 pub use icons::{battery, glyph};
 pub use image::Image;
 pub use names::{number_of, reader, Act, Name, Role};
@@ -71,15 +71,31 @@ pub struct Font {
     pub tabular: bool,
     /// Height of one line in `lines`, css px; 0: 1.25 times the size.
     pub line: f32,
-    /// The large thin figures of the clock and the weather (`--thin` in the css): Segoe UI Variable Display.
-    pub thin: bool,
+    pub cut: Cut,
+}
+/// Which letters: our own, or some that every Windows 11 has. Where one is missing the next best stands in, at last our own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Cut {
+    /// Inter
+    #[default] Plain,
+    /// The large thin figures of the clock and the weather (`--thin` in the css): Segoe UI Variable Display. One weight.
+    Thin,
+    /// Letters with feet, as in a book: Palatino Linotype. 400 or 700.
+    Serif,
+    /// The same, slanted like handwriting.
+    Italic,
+    /// As written with a pen: Segoe Print. 400 or 700.
+    Hand,
+    /// As on a board in a station: Bahnschrift, 300 to 700.
+    Board,
 }
 impl Font {
-    pub const fn new(size: f32, weight: u16) -> Font { Font { size, weight, spacing: -0.065, tabular: false, line: 0., thin: false } }
+    pub const fn new(size: f32, weight: u16) -> Font { Font { size, weight, spacing: -0.065, tabular: false, line: 0., cut: Cut::Plain } }
     /// `letter-spacing: <by>em`
     pub const fn em(self, by: f32) -> Font { Font { spacing: by * self.size, ..self } }
     pub const fn tabular(self) -> Font { Font { tabular: true, ..self } }
-    pub const fn thin(self) -> Font { Font { thin: true, ..self } }
+    pub const fn thin(self) -> Font { self.cut(Cut::Thin) }
+    pub const fn cut(self, cut: Cut) -> Font { Font { cut, ..self } }
     pub const fn line(self, px: f32) -> Font { Font { line: px, ..self } }
 }
 

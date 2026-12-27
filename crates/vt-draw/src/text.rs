@@ -1,6 +1,6 @@
 //! Text as Chromium draws it: DirectWrite shapes it and makes the grey of every letter, at quarters of a pixel; the grey is then
 //! corrected for light and dark ink in the way of Skia (the drawing library of Chromium). A whole line becomes one mask.
-use crate::{Colour, Font};
+use crate::{Colour, Cut, Font};
 use std::cell::RefCell;
 use std::sync::OnceLock;
 use windows::core::{implement, w, Interface, Result, BOOL, PCWSTR};
@@ -52,24 +52,34 @@ pub struct Line {
 
 pub fn weight(w: u16) -> u16 { match w { 0..=449 => 400, 450..=549 => 500, 550..=649 => 600, _ => 700 } }
 
-/// The thin figures: a font of Windows. Its name, and how far it reaches up and down for one pixel of size.
-struct Thin { from: IDWriteFontCollection, name: PCWSTR, up: f32, down: f32 }
-unsafe impl Send for Thin {}
-unsafe impl Sync for Thin {}
-fn thin() -> Option<&'static Thin> {
-    static T: OnceLock<Option<Thin>> = OnceLock::new();
-    T.get_or_init(|| unsafe {
+/// A font of Windows: its name, and how far it reaches up and down for one pixel of size.
+struct Lent { from: IDWriteFontCollection, name: PCWSTR, slant: DWRITE_FONT_STYLE, up: f32, down: f32 }
+unsafe impl Send for Lent {}
+unsafe impl Sync for Lent {}
+/// None: our own letters.
+fn lent(cut: Cut) -> Option<&'static Lent> {
+    static L: [OnceLock<Option<Lent>>; 5] = [const { OnceLock::new() }; 5];
+    let (n, names): (usize, &[PCWSTR]) = match cut {
+        Cut::Plain => return None,
+        Cut::Thin => (0, &[w!("Segoe UI Variable Display"), w!("Segoe UI Light")]),
+        Cut::Serif => (1, &[w!("Palatino Linotype"), w!("Cambria"), w!("Georgia"), w!("Times New Roman")]),
+        Cut::Italic => (2, &[w!("Palatino Linotype"), w!("Cambria"), w!("Georgia"), w!("Times New Roman")]),
+        Cut::Hand => (3, &[w!("Segoe Print"), w!("Ink Free"), w!("Segoe Script")]),
+        Cut::Board => (4, &[w!("Bahnschrift"), w!("Segoe UI")]),
+    };
+    let slant = if cut == Cut::Italic { DWRITE_FONT_STYLE_ITALIC } else { DWRITE_FONT_STYLE_NORMAL };
+    L[n].get_or_init(|| unsafe {
         let mut from = None;
         fonts()?.make.cast::<IDWriteFactory>().ok()?.GetSystemFontCollection(&mut from, false).ok()?;
         let from = from?;
-        for name in [w!("Segoe UI Variable Display"), w!("Segoe UI Light")] {
+        for &name in names {
             let (mut at, mut there) = (0, BOOL(0));
             if from.FindFamilyName(name, &mut at, &mut there).is_err() || !there.as_bool() { continue; }
-            let Ok(font) = from.GetFontFamily(at).and_then(|f| f.GetFirstMatchingFont(DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL)) else { continue };
+            let Ok(font) = from.GetFontFamily(at).and_then(|f| f.GetFirstMatchingFont(DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, slant)) else { continue };
             let mut m = DWRITE_FONT_METRICS::default();
             font.GetMetrics(&mut m);
             let k = m.designUnitsPerEm.max(1) as f32;
-            return Some(Thin { from, name, up: m.ascent as f32 / k, down: m.descent as f32 / k });
+            return Some(Lent { from, name, slant, up: m.ascent as f32 / k, down: m.descent as f32 / k });
         }
         None
     }).as_ref()
@@ -78,15 +88,18 @@ fn thin() -> Option<&'static Thin> {
 /// Where the letters stand in a line that is `h` high: from its top, before rounding to a whole pixel. The upper and lower part of the font count in
 /// whole pixels, as in Chromium.
 pub fn baseline(font: &Font, px: f32, h: f32) -> f32 {
-    let (up, down) = if font.thin { thin().map(|t| (t.up, t.down)) } else { None }.unwrap_or((0.96875, 0.2412109));
+    let (up, down) = lent(font.cut).map_or((0.96875, 0.2412109), |t| (t.up, t.down));
     let (up, down) = ((px * up).round(), (px * down).round());
     up + ((h - up - down) / 2.).floor()
 }
 
 unsafe fn layout(f: &Fonts, s: &[u16], font: &Font, px: f32, k: f32, wide: Option<f32>) -> Result<IDWriteTextLayout> {
     let (name, heavy) = match weight(font.weight) { 400 => (w!("Inter"), 400), 500 => (w!("Inter Medium"), 500), 600 => (w!("Inter SemiBold"), 600), _ => (w!("Inter"), 700) };
-    let (name, from, heavy) = match thin().filter(|_| font.thin) { Some(t) => (t.name, t.from.clone(), 400), None => (name, f.all.cast()?, heavy) };
-    let form = f.make.CreateTextFormat(name, &from, DWRITE_FONT_WEIGHT(heavy), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, px, w!("en-us"))?;
+    let (name, from, heavy, slant) = match lent(font.cut) {
+        Some(t) => (t.name, t.from.clone(), if font.cut == Cut::Thin { 400 } else { i32::from(font.weight) }, t.slant),
+        None => (name, f.all.cast()?, heavy, DWRITE_FONT_STYLE_NORMAL),
+    };
+    let form = f.make.CreateTextFormat(name, &from, DWRITE_FONT_WEIGHT(heavy), slant, DWRITE_FONT_STRETCH_NORMAL, px, w!("en-us"))?;
     form.SetWordWrapping(if wide.is_some() { DWRITE_WORD_WRAPPING_EMERGENCY_BREAK } else { DWRITE_WORD_WRAPPING_NO_WRAP })?;
     let l: IDWriteTextLayout2 = f.make.CreateTextLayout(s, &form, wide.unwrap_or(100000.), 100000.)?.cast()?;
     l.SetFontFallback(&f.others)?;

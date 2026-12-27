@@ -3,6 +3,7 @@ name = "mac_into_pc"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish = false
 
 [build-dependencies]

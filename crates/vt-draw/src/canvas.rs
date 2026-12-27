@@ -2,7 +2,7 @@
 use crate::kept::Kept;
 use crate::path::{self, Step};
 use crate::text::{self, Line};
-use crate::{screen, shade, Align, Colour, Font, Image, R};
+use crate::{screen, shade, Align, Colour, Cut, Font, Image, R};
 use std::cell::{Cell, RefCell};
 use std::mem::ManuallyDrop;
 use std::rc::Rc;
@@ -146,6 +146,8 @@ impl Surface {
 }
 impl Drop for Surface { fn drop(&mut self) { unsafe { SelectObject(self.dc, self.old); let _ = DeleteObject(self.bm.into()); let _ = DeleteDC(self.dc); } } }
 
+/// A thread that drew pictures and will draw no more gives back what it kept for them.
+pub fn forget() { Kit::forget(); }
 /// Draws without a window. The picture is in sRGB, whatever the screen is: drawn into a window it gets the colours of the screen like any other.
 pub fn render(w: f32, h: f32, scale: f32, f: impl FnOnce(&mut Canvas)) -> Image { picture(w, h, scale, false, f) }
 /// The same as a window shows it: in the colours of the screen (`screen`).
@@ -491,6 +493,14 @@ impl Canvas {
         let Some(b) = self.sized(i, p.w(), p.h(), None) else { return };
         unsafe { self.t.rt.DrawBitmap(&b, Some(&p.d2d()), opacity * self.at.alpha, self.smooth(&b, p), None) }
     }
+    /// A picture turned around its middle by so many degrees, as a clock turns. Its edges are only soft when it has a clear rim of a pixel or two.
+    pub fn image_turned(&mut self, i: &Image, r: R, degrees: f32, opacity: f32) {
+        let p = self.px(r);
+        let Some(b) = self.sized(i, p.w(), p.h(), None) else { return };
+        let ((s, c), x, y) = (degrees.to_radians().sin_cos(), (p.l + p.r) / 2., (p.t + p.b) / 2.);
+        let m = Matrix3x2 { M11: c, M12: s, M21: -s, M22: c, M31: x - c * x + s * y, M32: y - s * x - c * y };
+        self.moved(&m, |rt| unsafe { rt.DrawBitmap(&b, Some(&p.d2d()), opacity * self.at.alpha, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None) });
+    }
     /// A picture in its own size on whole pixels is copied as it is.
     fn smooth(&self, b: &ID2D1Bitmap, p: Px) -> D2D1_BITMAP_INTERPOLATION_MODE {
         let (s, w) = (unsafe { b.GetPixelSize() }, p.whole());
@@ -536,7 +546,7 @@ impl Canvas {
 
     /// Letters are laid out for the scale of the screen; `zoom` only enlarges them, as in the browser.
     fn shaped(&self, s: &str, f: &Font) -> Option<(Rc<Line>, Said)> {
-        let key: Said = (s.to_owned(), [(f.size * self.scale).to_bits(), text::weight(f.weight) as u32, (f.spacing * self.scale).to_bits()], f.tabular as u8 | (f.thin as u8) << 1);
+        let key: Said = (s.to_owned(), [(f.size * self.scale).to_bits(), u32::from(if f.cut == Cut::Plain { text::weight(f.weight) } else { f.weight }), (f.spacing * self.scale).to_bits()], f.tabular as u8 | (f.cut as u8) << 1);
         if let Some(l) = self.kit.made.borrow_mut().shapes.get(&key) { return Some((l, key)); }
         let l = Rc::new(text::shape(s, f, self.scale)?);
         self.kit.made.borrow_mut().shapes.put(key.clone(), l.clone(), 400 + s.len() * 40);

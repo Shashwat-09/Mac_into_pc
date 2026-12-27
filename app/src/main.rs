@@ -385,6 +385,8 @@ fn run(dir: PathBuf, safe: bool) {
             widgets::widget_devices,
             widgets::widget_disks,
             widgets::widget_photos,
+            native::cards::show::widget_card,
+            native::cards::show::widget_tap,
             widgets_more::widget_screen_time,
             widgets_more::widget_rates,
             widgets_more::widget_calendar,

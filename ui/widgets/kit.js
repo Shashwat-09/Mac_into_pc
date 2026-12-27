@@ -81,8 +81,8 @@ export function mount(item, env = {}) {
       /** fn(Date) now and at each full "second" or "minute". Gives what ends it. */
       every: (step, fn) => { let end = () => {}; fn(env.preview ? sampleTime() : new Date()); if (!env.preview) { beats[step].add(fn); beat(); ends.push(end = () => { if (beats[step].delete(fn)) beat(); }); } return end; },
       save: (patch) => env.save?.(now.id, patch),
-      /** A command; when it fails, one sentence is shown. True when it worked. */
-      act: async (sentence, name, args) => { if (env.preview) return false; try { await call(name, args); return true; } catch (e) { env.say?.(typeof e === "string" && e && e.length < 91 ? e : sentence); return false; } },
+      /** A command; when it fails, one sentence is shown. True when it worked. got(answer) */
+      act: async (sentence, name, args, got) => { if (env.preview) return false; try { const a = await call(name, args); got?.(a); return true; } catch (e) { env.say?.(typeof e === "string" && e && e.length < 91 ? e : sentence); return false; } },
       again: () => build(),
       /** Opens the options of this widget. Not there where whoever shows the card cannot do that. */
       ...(env.options && !env.preview ? { options: () => env.options(now.id) } : {}),

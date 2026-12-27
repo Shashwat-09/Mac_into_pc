@@ -21,3 +21,9 @@
 @media (prefers-reduced-transparency: reduce) { :root .w.mono { background: #2c2c2e; } }
 @media (prefers-contrast: more) { :root .w.w { --w-ink-2: var(--w-ink); --w-line: color-mix(in srgb, var(--w-ink) 60%, transparent); } }
 @media (forced-colors: active) { :root .w.w { --plate: Canvas; --w-ink: CanvasText; --w-ink-2: CanvasText; border: 1px solid CanvasText; } }
+/* A card that the app has drawn: its picture, and what can be pressed over it (faces/drawn.js). */
+.w > .w-drawn { position: absolute; inset: 0; width: 100%; height: 100%; }
+.w > .w-over { position: absolute; inset: 0; }
+.w-over > * { position: absolute; }
+.w-over > span { overflow: hidden; opacity: 0; pointer-events: none; }
+.w-over > .w-none { inset: 16px; }

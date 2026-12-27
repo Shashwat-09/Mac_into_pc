@@ -113,6 +113,8 @@ pub enum Act {
     Tasks,
     /// Asks for a folder and keeps it as `folder`.
     Folder,
+    /// These values become options of the card. It is kept, and all cards hear it.
+    Keep(serde_json::Value),
     /// Nothing.
     Hint,
 }
@@ -242,6 +244,16 @@ pub fn draw(card: &dyn Card, c: &mut Canvas, x: &Ctx, l: &Look) {
         l.ground(c, card.ground(x, &l), r, r, ROUND);
         if l.mono { c.stroke(r, ROUND, 0.5, WHITE.a(0.16)); rims(c, r, WHITE.a(0.27), WHITE.a(0.145)); } else { c.stroke(r, ROUND, 0.5, l.line); rims(c, r, WHITE.a(0.2), WHITE.a(0.2)); }
     }
+    card.paint(c, x, &l);
+    c.restore();
+}
+/// Only what stands on the plate: whoever asks has the glass already.
+pub fn bare(card: &dyn Card, c: &mut Canvas, x: &Ctx, l: &Look) {
+    let mut l = l.clone();
+    card.dress(x, &mut l);
+    l.end();
+    c.save();
+    c.crisp(true);
     card.paint(c, x, &l);
     c.restore();
 }

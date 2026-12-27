@@ -36,7 +36,7 @@ impl What {
         let word = |k: &str| i.opt[k].as_str().unwrap_or_default().to_owned();
         match i.kind.as_str() {
             "batteries" => vec![What::Devices], "system" => if i.size == "m" { vec![What::Disks] } else { vec![] }, "screen" => vec![What::Screen], "rates" => vec![What::Rates],
-            "files" => vec![What::Files(Some(word("folder")).filter(|f| !f.is_empty()).unwrap_or_else(|| files::RECENTS.into()))], "photos" => vec![What::Photos(word("folder"))],
+            "files" => vec![What::Files(Some(word("folder")).filter(|f| !f.is_empty()).unwrap_or_else(|| files::RECENTS.into()))], "photos" | "instant" => vec![What::Photos(word("folder"))],
             "events" => events::sources(&i.opt).into_iter().map(What::Calendar).collect(), _ => vec![],
         }
     }
@@ -91,7 +91,7 @@ pub fn from_base64(s: &str) -> Vec<u8> {
     out
 }
 /// No larger than it is seen when it fills w x h pixels.
-fn filling(i: Image, w: u32, h: u32) -> Image {
+pub(super) fn filling(i: Image, w: u32, h: u32) -> Image {
     let k = (w as f32 / i.w().max(1) as f32).max(h as f32 / i.h().max(1) as f32);
     if k >= 1. { i } else { i.scaled((i.w() as f32 * k).ceil() as u32, (i.h() as f32 * k).ceil() as u32) }
 }
@@ -119,10 +119,12 @@ const PAUSES: [i64; 3] = [4_000, 15_000, 60_000];
 // ---------- the kinds, as their menus name them ----------
 struct Kind { kind: &'static str, name: &'static str, sizes: &'static [&'static str], options: bool }
 const fn kind(kind: &'static str, name: &'static str, sizes: &'static [&'static str], options: bool) -> Kind { Kind { kind, name, sizes, options } }
-const KINDS: [Kind; 15] = [
+const KINDS: [Kind; 24] = [
     kind("batteries", "Batteries", &["s", "m"], false), kind("calendar", "Calendar", &["s", "m", "l"], false), kind("events", "Up Next", &["s", "m", "l"], true), kind("clock", "Clock", &["s"], true), kind("world", "World Clock", &["m"], true),
     kind("rates", "Currencies", &["s", "m", "l"], true), kind("files", "Files", &["m", "l"], true), kind("music", "Now Playing", &["s", "m"], false), kind("notes", "Notes", &["s", "m", "l"], true), kind("photos", "Photos", &["s", "m", "l"], true),
     kind("reminders", "Reminders", &["s", "m", "l"], false), kind("screen", "Screen Time", &["s", "m", "l"], false), kind("shortcuts", "Shortcuts", &["s", "m", "l"], true), kind("system", "Activity", &["s", "m"], false), kind("weather", "Weather", &["s", "m", "l"], false),
+    kind("record", "Record Player", &["s", "m"], true), kind("moon", "Moon", &["s", "m"], true), kind("daylight", "Daylight", &["s", "m"], false), kind("flip", "Flip Clock", &["s", "m"], true), kind("year", "Year", &["s", "m", "l"], true),
+    kind("instant", "Instant Photo", &["s", "l"], true), kind("words", "Words", &["s", "m", "l"], true), kind("date", "Date", &["s", "m"], true), kind("water", "Water", &["s"], true),
 ];
 /// The menu of a card: what stands in it, and what each line does.
 #[derive(Clone, Debug, PartialEq)]
@@ -827,7 +829,7 @@ fn ease(p: f64) -> f64 {
 }
 fn say(app: &AppHandle, text: String) { crate::menus::bar_says(app, &text); }
 /// What is told when a click did nothing: the words of the app when they are a sentence, else those of the card.
-fn sentence(e: &str, a: &Act) -> String {
+pub(super) fn sentence(e: &str, a: &Act) -> String {
     if !e.trim().is_empty() && e.chars().count() < 91 { return e.into(); }
     match a {
         Act::Panel(_, s) | Act::Do(_, s) | Act::Switch(_, _, s) => (*s).into(), Act::Look(_, s) | Act::Launch(_, s) => s.clone(), Act::Media(_) => "The player did not answer.".into(),
@@ -835,7 +837,7 @@ fn sentence(e: &str, a: &Act) -> String {
     }
 }
 /// What a click does, on a thread of its own: the functions behind the commands that the page called.
-fn perform(app: &AppHandle, act: &Act, reminder: Option<Reminder>, item: Item, wide: f64) -> Result<(), String> {
+pub(super) fn perform(app: &AppHandle, act: &Act, reminder: Option<Reminder>, item: Item, wide: f64) -> Result<(), String> {
     let own = app.clone();
     match act {
         Act::Panel(view, _) => windows_ui::open_panel(app, view, wide),
@@ -856,6 +858,12 @@ fn perform(app: &AppHandle, act: &Act, reminder: Option<Reminder>, item: Item, w
             let Some(path) = block_on(wallpaper::pick_file(own.clone(), "folder".into()))? else { return Ok(()) };
             let mut item = item;
             item.opt["folder"] = json!(path);
+            block_on(widgets::widgets_do(own, "put".into(), Some(item), None, None, None)).map(drop)
+        }
+        Act::Keep(new) => {
+            let mut item = item;
+            if !item.opt.is_object() { item.opt = json!({}); }
+            for (k, v) in new.as_object().into_iter().flatten() { item.opt[k] = v.clone(); }
             block_on(widgets::widgets_do(own, "put".into(), Some(item), None, None, None)).map(drop)
         }
         Act::Month(_) | Act::Hint => Ok(()),
