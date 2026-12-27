@@ -109,6 +109,15 @@ fn every_kind_says_what_the_page_said() {
         has(&read(&a, "weather", s, Value::Null), &["button: Weather in Rajkot: 21 degrees, Partly Cloudy, high 30, low minus 2. Open Weather"]);
         assert!(read(&a, "screen", s, Value::Null).kids[0].name.starts_with("Screen Time today: 2 hours 5 minutes. Most of it in the hour from 9 AM, 1 hour 5 minutes. "));
     }
+    // The drawn ones: at 9:41 on 26 December, without a place on the map.
+    for s in ["s", "m"] {
+        has(&read(&a, "record", s, Value::Null), &["button: Pause"]);
+        has(&read(&a, "date", s, Value::Null), &["button: Saturday, 26 December 2026"]);
+        for k in ["moon", "daylight", "flip"] { assert!(!read(&a, k, s, Value::Null).kids.is_empty(), "{k} says nothing"); }
+    }
+    for s in ["s", "m", "l"] { for k in ["year", "words"] { assert!(!read(&a, k, s, Value::Null).kids.is_empty(), "{k} says nothing"); } }
+    has(&read(&a, "instant", "l", json!({ "folder": "empty" })), &["button: Choose a Folder\u{2026}"]);
+    has(&read(&a, "water", "s", json!({ "day": now().t.day(), "count": 3 })), &["button: Add a glass", "button: Take one back", "text: 3 of 8 glasses today"]);
     has(&read(&a, "notes", "s", Value::Null), &["edit: Note // Type a note\u{2026}"]);
     has(&read(&a, "weather", "m", Value::Null), &["list: Next Hours", "list item: Now: 21 degrees, Partly Cloudy", "list item: 10:00 AM: 28 degrees, Partly Cloudy"]);
     has(&read(&a, "weather", "l", Value::Null), &["list: Next Days", "list item: Today: Sunny, low minus 2, high 30", "list item: Sunday: Sunny, low minus 2, high 30"]);

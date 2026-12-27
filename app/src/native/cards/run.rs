@@ -909,6 +909,15 @@ mod tests {
         assert_eq!(one("shortcuts", "s", &d), [Act::Do("launchpad", "Launchpad could not open.")]);
         let mut s = item("w", "shortcuts", "m", 0, 0);
         s.opt = json!({ "items": [{ "name": "Dark Mode", "kind": "action", "target": "dark" }, { "name": "Revit", "kind": "app", "target": "C:\\Revit.exe" }] });
+        for k in ["moon", "flip", "year", "words"] { for s in ["s", "m", "l"] { assert_eq!(one(k, s, &d), [], "{k}: nothing"); } }
+        assert_eq!((one("record", "s", &d), one("record", "m", &d), one("record", "m", &Data::default())), (vec![Act::Media("playpause")], vec![Act::Media("playpause")], vec![]));
+        assert_eq!((one("date", "m", &d), one("daylight", "m", &d)), (vec![Act::Panel("today", "The calendar could not open.")], vec![Act::Panel("weather", "The weather could not open.")]));
+        assert_eq!(one("instant", "l", &d), [Act::Folder]);
+        let today = Now::at(1_797_900_000_000).t.day();
+        assert_eq!(one("water", "s", &d), [Act::Keep(json!({ "day": today, "count": 1 }))]);
+        let mut g = item("w", "water", "s", 0, 0);
+        g.opt = json!({ "day": today, "count": 3 });
+        assert_eq!(acts(&g, &d), [Act::Keep(json!({ "day": today, "count": 4 })), Act::Keep(json!({ "day": today, "count": 2 }))]);
         assert_eq!(acts(&s, &d), [Act::Switch("dark", false, "Dark Mode could not be changed."), Act::Launch("C:\\Revit.exe".into(), "\u{201c}Revit\u{201d} could not be opened.".into()), Act::Edit(Why::Options("w".into())), Act::Edit(Why::Options("w".into()))]);
     }
     #[test]
@@ -921,8 +930,11 @@ mod tests {
         let words = |k: &str, s: &str| entries(&item("w", k, s, 0, 0)).into_iter().map(|e| if e.1 == Some(true) { format!("* {}", e.0) } else { e.0 }).collect::<Vec<_>>();
         assert_eq!(words("clock", "s"), ["Edit \u{201c}Clock\u{201d}…", "* Small", "Remove Widget", "", "Edit Widgets…"]);
         assert_eq!(words("weather", "m"), ["Small", "* Medium", "Large", "Remove Widget", "", "Edit Widgets…"]);
+        assert_eq!(words("record", "m"), ["Edit \u{201c}Record Player\u{201d}…", "Small", "* Medium", "Remove Widget", "", "Edit Widgets…"]);
+        assert_eq!(words("daylight", "s"), ["* Small", "Medium", "Remove Widget", "", "Edit Widgets…"]);
         assert_eq!(words("from the future", "m"), ["Remove Widget", "", "Edit Widgets…"]);
         for k in &KINDS { assert!(face(k.kind).is_some() && !k.sizes.is_empty()); }
+        for k in super::super::show::DRAWN { assert!(KINDS.iter().any(|o| o.kind == k), "{k}"); }
     }
     #[test]
     fn asked_as_rarely_as_the_page_asks() {

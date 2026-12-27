@@ -22,6 +22,10 @@ samples.widgets_do = ({ what, item, id, ids, reminder }) => {
 samples.widget_devices = () => P.has("nodevices") ? [] : [{ name: "WH-1000XM4", kind: "headphones", percent: 80 }, { name: "MX Master 3S", kind: "mouse", percent: 45 }, { name: "Keyboard K380", kind: "keyboard", percent: 12 }];
 samples.widget_disks = () => [{ name: "OS", path: "C:\\", free: 212e9, total: 512e9 }];
 samples.widget_photos = () => ({ folder: "C:\\Users\\me\\Pictures", name: "Pictures", paths: P.has("nophotos") ? [] : ["IMG_2041.jpg", "IMG_2042.jpg", "IMG_2043.jpg"].map((f) => "C:\\Users\\me\\Pictures\\" + f) });
+// The app draws these itself; here stands only where the picture would be.
+samples.widget_card = ({ item }) => { const [w, h] = { s: [164, 164], m: [344, 164], l: [344, 344] }[item.size];
+  return { image: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="24" fill="#d8e6f1"/><text x="${w / 2}" y="${h / 2}" text-anchor="middle" font-family="Segoe UI" font-size="15" fill="#1b2e40">${item.kind}</text></svg>`), next: null, parts: [{ button: item.kind === "water", r: [0, 0, w, h], text: item.kind }] }; };
+samples.widget_tap = () => "";
 samples.widgets_edit = ({ on, place }) => { emitMock("widgets-edit", { on, place: place ?? "desk" }); return null; };
 // Today until the hour of the clock, busiest in the morning.
 samples.widget_screen_time = () => {

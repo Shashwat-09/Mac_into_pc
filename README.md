@@ -12,7 +12,7 @@ It changes nothing until you press Start on its first screen, every part has its
 - **Open and Save** panels in the Mac style, also in other programs
 - **Spotlight** for apps, files, settings, sums, units and currencies
 - **Control Center** and **Notification Center**, with Do Not Disturb
-- **Desktop** with Mac style icons you can move, and 15 kinds of **widgets**
+- **Desktop** with Mac style icons you can move, and 24 kinds of **widgets**, from a calendar to a record player that turns with your music
 - **Windows** with round corners and red, yellow and green buttons on the left
 - **Mission Control**, an app switcher, a Show Desktop corner and Quick Look with Space
 - **Moving wallpapers**, or a film or picture of your own
