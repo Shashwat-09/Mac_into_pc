@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mac_into_pc screenshot</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="card.css">
+</head>
+<body>
+<div class="sheet card away" id="sheet">
+  <div class="frame" id="frame">
+    <button id="open" aria-label="Open the screenshot"><img id="picture" alt="" draggable="false"></button>
+    <p class="oops" id="oops" role="alert" hidden></p>
+  </div>
+  <span id="words" role="status"></span>
+  <span class="tools">
+    <button id="copy" aria-label="Copy" title="Copy"><i class="ic" data-ic="copy"></i></button>
+    <button id="reveal" aria-label="Show in folder" title="Show in folder"><i class="ic" data-ic="folder"></i></button>
+    <button id="close" aria-label="Close" title="Close"><i class="ic" data-ic="close"></i></button>
+  </span>
+</div>
+<script type="module" src="card.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+/* What the search and the Applications sheet share. */
+
+/* ---------- the glass (spot.js): clear as on the Mac, held back only at its brightest places; a soft shade right behind the letters does the rest ---------- */
+.sheet.clearly { --chosen: rgb(255 255 255 / .07); --soft: rgb(255 255 255 / .08); --soft-hover: rgb(255 255 255 / .11); --ink-2: rgb(255 255 255 / .87); }
+.sheet.clearly .hot .words > .sub { color: var(--ink) !important; }
+.sheeted { position: relative; }
+.sheet.clearly:not(.no-glass) .sheeted { text-shadow: 0 0 2px rgb(0 0 0 / .42), 0 0 5px rgb(0 0 0 / .34), 0 0 11px rgb(0 0 0 / .3); }
+:where(.sheet.clearly .sheeted) button { text-shadow: inherit; }
+.sheet.clearly:has(> .clear.no-glass) .sheeted { background: #1e1e1e; }        /* the graphics card gave up */
+.sheet.clearly :focus-visible { outline-color: color-mix(in srgb, var(--tint) 45%, #fff); }   /* the plain ring is too dark on this glass */
+
+/* ---------- the caret ---------- */
+input.own-caret { caret-color: transparent !important; }
+.caret { position: absolute; top: calc(50% - 14px); width: 2px; height: 28px; border-radius: 1px; background: #fff; box-shadow: 0 0 6px 1px rgb(var(--tint-rgb) / .55); pointer-events: none; animation: caret 1.1s infinite; }
+.ruler { position: absolute; left: 0; top: 0; visibility: hidden; white-space: pre; font: 400 20px/26px var(--font-display); letter-spacing: -.005em; pointer-events: none; }   /* the type of the field */
+@keyframes caret { 0%, 50% { opacity: 1; } 60%, 90% { opacity: 0; } 100% { opacity: 1; } }
+.sheet.away .caret { animation: none; }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+
+/* ---------- contrast themes: the browser takes every background away ---------- */
+@media (forced-colors: active) {
+  .hit.hot, .app.hot { outline: 2px solid Highlight; outline-offset: -2px; }
+  #caps button { border: 1px solid ButtonBorder; }
+  #caps button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}

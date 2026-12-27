@@ -1,0 +1,3 @@
+/* Tray: rows of a menu, the icons in their own colours. */
+[data-view="tray"] .row > img:first-child { position: relative; width: 16px; height: 16px; margin: 0 1px; }
+[data-view="tray"] .none { padding: 6px 9px; }

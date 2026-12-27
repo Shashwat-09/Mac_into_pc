@@ -1,0 +1,44 @@
+/* A cool blue over the glass: deep under white words, pale under dark ones, so it never costs contrast. */
+.sheet[data-style="horizon"]::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: linear-gradient(200deg, rgb(20 74 190 / .42), rgb(8 30 92 / .5)); }
+:root[data-theme="light"] .sheet[data-style="horizon"]::after { background: linear-gradient(200deg, rgb(186 216 255 / .55), rgb(214 232 255 / .5)); }
+.sheet[data-style="horizon"] { --r-group: 16px; }
+.sheet[data-style="horizon"] .col { gap: 12px; }
+.sheet[data-style="horizon"] .tabs { gap: 4px; }
+.sheet[data-style="horizon"] .tab { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 9px; border-radius: 14px; font: 600 12px/28px var(--font); }
+.sheet[data-style="horizon"] .tab .ic { font-size: 14px; }
+.sheet[data-style="horizon"] .tab[aria-selected="true"] { background: var(--fill-hover); }
+.sheet[data-style="horizon"] .top { padding: 0; }
+
+.net { height: 50px; gap: 11px; padding: 0 12px; border-radius: 16px; }
+.net .round { width: 32px; height: 32px; }
+.net .round .ic { font-size: 16px; }
+.net .words { flex: 1; }
+.net + .net { box-shadow: inset 0 .5px 0 var(--stroke); }
+
+.rulers { padding: 5px 12px; }
+.rulers .line { gap: 10px; height: 38px; }
+.rulers .line > .round { width: 28px; height: 28px; }
+.slider.marks { gap: 10px; height: 34px; }
+.slider.marks .ic { width: 16px; font-size: 16px; }
+.slider.marks .num { width: 36px; text-align: right; font: 600 12px/16px var(--font); }
+.marks .marks { flex: 1; display: flex; justify-content: space-between; align-items: center; height: 100%; }
+.marks .marks i { width: 2px; height: 11px; border-radius: 1px; background: var(--ink); opacity: .32; transition: transform var(--t) var(--ease); }
+.marks .marks i:nth-child(10n + 1) { height: 17px; }
+.marks .marks i.lit { opacity: 1; }
+.marks:is(:hover, .held, :focus-visible) .marks i.lit { transform: scaleY(1.3); }
+.slider.marks.off .marks i.lit { opacity: .55; }
+
+.quicks { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; }
+.quick { min-height: 36px; padding: 0 9px 0 5px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+.quick .round.s { width: 26px; height: 26px; }
+.quick > .cut:nth-child(2) { flex: 1; }
+.quick > .cut:last-child { font-size: 11px; font-weight: 400; color: var(--ink-2); }
+.quick[aria-checked="true"] > .cut:last-child { font-weight: 600; color: var(--ink); }
+.quick > .ic { font-size: 10px; color: var(--ink-2); }
+
+.figures { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.figure { display: grid; gap: 1px; padding: 9px 11px 11px; }
+.figure b { font: 600 20px/25px var(--font-display); letter-spacing: -.02em; }
+.dots { display: flex; justify-content: space-between; margin-top: 4px; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); opacity: .28; }
+.dots i.lit { opacity: 1; }

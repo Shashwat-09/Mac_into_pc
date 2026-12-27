@@ -1,0 +1,20 @@
+/* A name is taken. Sizes: finder-replace. */
+.asking .frame { min-height: 0; }
+.asking .shead { height: 34px; }
+.asking #page { padding: 0 12px 12px 18px; }
+.ask { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; font-size: 11px; line-height: 14px; letter-spacing: .005em; }
+.pic { position: relative; height: 32px; }
+.care { position: absolute; left: 17px; top: 18.500px; width: 15px; height: 14px; background: no-repeat center / 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23f3cf4a'/%3E%3Cstop offset='1' stop-color='%23d9a821'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M17 5 30 27H4z' fill='url(%23g)' stroke='white' stroke-width='5' stroke-linejoin='round' paint-order='stroke'/%3E%3Cpath d='M17 11.500v7.500M17 23.300v.1' stroke='white' stroke-width='2.600' stroke-linecap='round'/%3E%3C/svg%3E"); filter: drop-shadow(0 .5px .6px rgb(0 0 0 / .3)); }
+.q { margin: 0 12px 0 0; font-weight: 500; min-height: 42px; color: color-mix(in srgb, var(--ink) 92%, transparent); overflow-wrap: anywhere; user-select: text; max-height: 98px; overflow: hidden; }
+.ask .oops { grid-column: 1 / -1; margin-top: 8px; }
+.acts { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; }
+.ask .btn { min-width: 86px; height: 20px; padding: 0 8px; border-radius: 5px; background: #ececec; color: color-mix(in srgb, var(--ink) 92%, transparent); font: inherit; font-weight: 500; }
+.ask .btn:hover { background: #e0e0e0; } .ask .btn:active { background: #d2d2d2; filter: none; }
+:root[data-theme="dark"] .ask .btn { background: #48484a; } :root[data-theme="dark"] .ask .btn:hover { background: #545457; } :root[data-theme="dark"] .ask .btn:active { background: #626266; }
+.four .btn { min-width: 82px; }
+.all { display: flex; align-items: center; gap: 6px; min-height: 20px; margin-right: auto; }
+.all .tick { width: 13px; height: 13px; border-radius: 3.5px; position: relative; } .all .tick::before { content: ""; position: absolute; inset: -4px; }
+.four .all { flex: 1 0 100%; padding-left: 44px; } .acts.four { flex-wrap: wrap; }
+/* Of the two others the yellow one is lit, as long as a red one would be. */
+:root:not(.away-win) .asking .shead .lights span.yel, .asking .shead .lights:hover span.yel { background: linear-gradient(color-mix(in oklab, var(--min) 97%, black), color-mix(in oklab, var(--min) var(--drop, 72%), white)); box-shadow: inset 0 0 0 .75px color-mix(in oklab, var(--min) 74%, black), inset 0 1.5px 1px -1px rgb(255 255 255 / .35); }
+@media (forced-colors: active) { .ask .btn { border: 1px solid ButtonBorder; } }

@@ -1,0 +1,44 @@
+/* Shortcuts: tiles on a ground that takes its colour from the icon. --h and --s come from the page, how light it is stands here: so words
+   can be read on every colour. */
+.w[data-kind="shortcuts"] { --q-over: rgb(255 255 255 / .07); --q-ring: #fff; padding: 10px; }
+.w[data-kind="shortcuts"]:where([data-theme="light"] *) { --q-over: rgb(0 0 0 / .05); --q-ring: #1d1d1f; }
+.w[data-kind="shortcuts"][data-size="s"] { padding: 0; }
+.w[data-kind="shortcuts"] .wq-tiles { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 8px; height: 100%; }
+.w[data-kind="shortcuts"][data-size="s"] .wq-tiles { grid-template-columns: 1fr; }
+.w[data-kind="shortcuts"] .wq-tile { position: relative; display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 0; padding: 0 9px 0 11px; border-radius: 14px; overflow: hidden; background: var(--w-fill); transition: transform 110ms var(--ease); }
+.w[data-kind="shortcuts"] .wq-tile.toned { background: hsl(var(--h) calc(var(--s) * 48%) 25%); box-shadow: inset 0 0 0 .5px var(--w-line); }
+.w[data-kind="shortcuts"]:where([data-theme="light"] *) .wq-tile.toned { background: hsl(var(--h) calc(var(--s) * 78%) 91%); }
+.w[data-kind="shortcuts"] .wq-tile::after { content: ""; position: absolute; inset: 0; background: var(--q-over); opacity: 0; transition: opacity 110ms linear; pointer-events: none; }
+.w[data-kind="shortcuts"] .wq-tile:hover::after { opacity: 1; }
+.w[data-kind="shortcuts"] .wq-tile:is(:active, .held) { opacity: 1; transform: scale(.96); }
+.w[data-kind="shortcuts"] .wq-tile:is(:active, .held) .wq-pic { opacity: .7; }
+.w[data-kind="shortcuts"] .wq-tile:focus-visible { outline: 2px solid var(--q-ring); outline-offset: -3px; }
+.w[data-kind="shortcuts"][data-size="s"] .wq-tile { flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 16px; border-radius: 24px; }
+
+.w[data-kind="shortcuts"] .wq-pic { position: relative; flex: none; display: grid; place-items: center; width: var(--q); height: var(--q); }
+.w[data-kind="shortcuts"][data-size="s"] { --q: 44px; } .w[data-kind="shortcuts"][data-size="m"] { --q: 36px; } .w[data-kind="shortcuts"][data-size="l"] { --q: 40px; }
+.w[data-kind="shortcuts"] .wq-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.w[data-kind="shortcuts"] .wq-chip { display: grid; place-items: center; width: 90%; height: 90%; border-radius: 25%; color: #fff; background: linear-gradient(rgb(255 255 255 / .1), transparent) var(--chip); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .22), 0 1px 3px rgb(0 0 0 / .25); }
+.w[data-kind="shortcuts"] .wq-chip .ic { font-size: calc(var(--q) * .5); }
+.w[data-kind="shortcuts"] .wq-done { position: absolute; right: -5px; bottom: -4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #1d7f3a; color: #fff; box-shadow: 0 0 0 1.5px #fff; opacity: 0; transform: scale(.6); transition: opacity 140ms linear, transform 160ms var(--ease); }
+.w[data-kind="shortcuts"] .wq-done .ic { font-size: 11px; }
+.w[data-kind="shortcuts"] .done .wq-done { opacity: 1; transform: none; }
+
+.w[data-kind="shortcuts"] .wq-words { min-width: 0; max-width: 100%; font-weight: 600; }
+.w[data-kind="shortcuts"] .wq-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.w[data-kind="shortcuts"] .wq-state { display: block; font-size: 11px; line-height: 14px; font-weight: 500; color: var(--w-ink-2); }
+.w[data-kind="shortcuts"] .wq-add { color: var(--w-ink-2); }
+.w[data-kind="shortcuts"] .wq-add .wq-words { font-weight: 500; }
+.w[data-kind="shortcuts"] .wq-add.told .wq-words { font-size: 11px; line-height: 14px; }
+.w[data-kind="shortcuts"] .wq-add .wq-pic { border-radius: 25%; background: var(--w-fill); scale: .9; } .w[data-kind="shortcuts"] .wq-add .ic { font-size: 16px; }
+
+/* Calm glass: every tile the same, a little lighter than the card. */
+:root .w[data-kind="shortcuts"].mono { --w-fill: rgb(255 255 255 / .08); --w-ink-2: var(--w-ink); --q-over: rgb(255 255 255 / .03); --q-ring: #fff; }
+:root .w[data-kind="shortcuts"].mono .wq-tile.toned { background: var(--w-fill); }
+:root .w[data-kind="shortcuts"][data-size="s"].mono { --q-over: rgb(255 255 255 / .06); }
+:root .w[data-kind="shortcuts"][data-size="s"].mono .wq-tile { background: none; }
+@media (forced-colors: active) {
+  :root .w[data-kind="shortcuts"] .wq-tile.wq-tile { background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; } .w[data-kind="shortcuts"] .wq-state { color: ButtonText; }
+  .w[data-kind="shortcuts"] .wq-tile::after { display: none; } .w[data-kind="shortcuts"] .wq-tile:is(:hover, :focus-visible) { outline: 2px solid Highlight; outline-offset: -4px; }
+  .w[data-kind="shortcuts"] :is(.wq-chip, .wq-done) { forced-color-adjust: none; }
+}

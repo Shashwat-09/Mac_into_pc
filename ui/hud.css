@@ -1,0 +1,36 @@
+/* The sheet for volume and brightness. Its window is larger than the sheet, for the shadow. Sizes and times also stand in app/src/hud.rs. */
+body { position: relative; }
+.sheet.hud { position: absolute; left: 30px; top: 16px; width: 290px; height: 64px; padding: 0 20px 0 17px; border-radius: 32px; display: flex; align-items: center; gap: 12px; transition: opacity 160ms linear, transform 160ms var(--ease); }
+.sheet.hud.away { transition-duration: 260ms; }
+/* A trace of grey, as in switcher.css. */
+.hud:not(.no-glass)::after { content: ""; position: absolute; inset: 1px; z-index: -1; border-radius: inherit; background: rgb(255 255 255 / .1); pointer-events: none; }
+:root[data-theme="light"] .hud:not(.no-glass)::after { background: rgb(0 0 0 / .08); }
+/* Our own speaker, in lines: the number of waves says how loud it is, and its horn never moves. The sun is a sign of the font. */
+#sign { flex: none; width: 29px; height: 24px; }
+#sign svg { display: block; overflow: visible; margin-left: 1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#sun { display: none; width: 29px; font-size: 27px; line-height: 24px; text-align: center; }
+#sign[data-on^="sun"] svg, #sign:not([data-on="mute"]) .slash { display: none; }
+#sign[data-on^="sun"] #sun { display: block; }
+#sign:is([data-on="volume0"], [data-on="mute"]) :is(.w1, .w2, .w3), #sign[data-on="volume1"] :is(.w2, .w3), #sign[data-on="volume2"] .w3 { display: none; }
+#sign[data-on="mute"] .horn { mask: url(#gap); }
+.level { flex: 1; min-width: 0; }
+
+/* A bar of 16 pieces. hud.js sets --piece (from one to the next) and --slit (between two), both whole pixels of the screen. */
+.hud .slider { --piece: 12.67px; --slit: 1.33px; height: 40px; }
+.hud .slider .line { flex: none; width: calc(16 * var(--piece) - var(--slit)); background: color-mix(in srgb, var(--ink) 20%, transparent); overflow: hidden; transition: height var(--t);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(var(--piece) - var(--slit)), #0000 0 var(--piece)); mask: repeating-linear-gradient(90deg, #000 0 calc(var(--piece) - var(--slit)), #0000 0 var(--piece)); }
+.hud .slider .line::before { border-radius: 0; }
+/* No knob, as on the Mac: under the pointer the bar gets thicker. */
+.hud .slider .line::after { content: none; }
+.hud .slider:is(:hover, :focus-visible, .held) .line { height: 6px; border-radius: 3px; }
+/* Muted: nothing is lit. The level comes back with the sound. */
+.hud .slider.off .line::before { opacity: 0; }
+
+/* No output: only the words. */
+#none { display: none; font-size: 13px; font-weight: 600; }
+.hud.silent #none { display: block; }
+.hud.silent .level { display: none; }
+@media (prefers-reduced-motion: reduce) { .hud .slider .line { transition: none; } }
+@media (prefers-contrast: more) { .hud .slider .line { background: color-mix(in srgb, var(--ink) 40%, transparent); } }
+/* There the mask would cut the outline of the bar. */
+@media (forced-colors: active) { .hud .slider .line { -webkit-mask: none; mask: none; overflow: visible; } }

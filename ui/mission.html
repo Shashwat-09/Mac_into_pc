@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Mission Control</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="mission.css">
+</head>
+<body>
+<main id="stage" aria-label="Mission Control" hidden>
+  <div id="strip">
+    <canvas id="veil" aria-hidden="true"></canvas>
+    <div id="desks" role="group" aria-label="Desktops"></div>
+    <button id="more" type="button" aria-label="New desktop" title="New Desktop"></button>
+  </div>
+  <div id="shades" aria-hidden="true"></div>
+  <div id="field" role="group" aria-label="Open windows"></div>
+  <div id="low" role="group" aria-label="Minimized windows" hidden></div>
+  <p id="said" class="sr" role="status"></p>
+</main>
+<script type="module" src="mission.js"></script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+/* Mission Control: only what is written and clicked. The desktop and the live pictures lie in a window under this one, so
+   nothing here may cover them: every ground is see-through or outside the pictures. */
+#stage { position: fixed; inset: 0; overflow: hidden; --plate: rgb(38 38 42 / .86); --word: #fff; --edge: rgb(255 255 255 / .22); --strip-ink: #fff; --strip: #333238; }
+:root[data-theme="light"] #stage { --plate: rgb(250 250 252 / .9); --word: #15141a; --edge: rgb(0 0 0 / .1); --strip-ink: #15141a; --strip: #e6e4e6; }
+
+/* What belongs to a place fades in when the picture has arrived there (280 ms), and is away while pictures travel. */
+#strip, .win, #low, #shades { opacity: 0; }
+#stage.there :is(#strip, .win, #low, #shades) { opacity: 1; transition: opacity 140ms linear; }
+#stage.gone :is(#strip, .win, #low, #shades) { opacity: 0; transition: opacity 90ms linear; }
+#stage:not(.there) * { pointer-events: none; }
+
+/* The strip with the desktops. Its ground has a hole where the live picture of this desktop is (mission.js). */
+#strip { position: absolute; left: 0; right: 0; top: 0; height: 170px; color: var(--strip-ink); }
+#veil { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--strip); }
+.desk { position: absolute; font-size: 12px; font-weight: 450; }
+.view { position: absolute; inset: 0; overflow: hidden; }
+.view > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.view > canvas { position: absolute; border-radius: 1.5px; background: #f4f4f5; box-shadow: 0 0 0 .5px rgb(0 0 0 / .14), 0 1px 4px rgb(0 0 0 / .34); }
+:root[data-theme="dark"] .view > canvas { background: #2c2c2e; }
+.desk[aria-current]::after { content: ""; position: absolute; inset: -4px; border: 3px solid color-mix(in srgb, var(--tint) 78%, #fff); border-radius: 3px; }
+.desk:focus-visible { outline: 3px solid var(--strip-ink); outline-offset: 5px; }
+.called { position: absolute; left: 50%; top: calc(100% + 4px); width: max-content; max-width: calc(100% + 24px); transform: translateX(-50%); line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Two thin lines, in a round field that shows under the pointer. */
+#more { --ink: color-mix(in srgb, var(--strip-ink) 74%, transparent); position: absolute; right: 4px; top: 79px; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(var(--ink), var(--ink)) center / 20px 1.5px no-repeat, linear-gradient(var(--ink), var(--ink)) center / 1.5px 20px no-repeat; }
+#more:hover { background-color: color-mix(in srgb, var(--strip-ink) 12%, transparent); }
+#more:active { background-color: color-mix(in srgb, var(--strip-ink) 22%, transparent); }
+
+/* The shadows of all windows. Cut out where a window is, or they would lie on the picture of the next one (mission.js). */
+#shades, #shades i { position: absolute; }
+#shades { inset: 0; }
+#shades i { border-radius: var(--r); box-shadow: 0 12px 30px rgb(0 0 0 / .34), 0 2px 7px rgb(0 0 0 / .2); }
+
+.win { position: absolute; }
+.hit { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: var(--r); box-shadow: 0 0 0 .5px var(--edge); }
+.tag { max-width: 100%; margin: 0; padding: 2px 10px; border-radius: 10px; background: var(--plate); color: var(--word); font-size: 13px; line-height: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* As wide as its window, but at least 180. In the middle without a transform: moved by a part of a pixel the icon would be soft. mission.js sets the top. */
+.name { position: absolute; left: min(0px, 50% - 90px); right: min(0px, 50% - 90px); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; pointer-events: none; opacity: 0; }
+.name img { width: 60px; height: 60px; }
+.x { position: absolute; left: -9px; top: -9px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--plate); color: var(--word); box-shadow: 0 0 0 .5px var(--edge), 0 2px 7px rgb(0 0 0 / .35); opacity: 0; }
+.x .ic { font-size: 10px; }
+.x:hover { background: color-mix(in srgb, var(--word) 22%, var(--plate)); }
+.win.on { z-index: 1; }
+.win.on :is(.name, .x) { opacity: 1; }
+/* The accent, with a thin line outside: to be seen on any picture. */
+.win.on .hit { outline: 3px solid var(--tint); outline-offset: 0; box-shadow: 0 0 0 4px rgb(255 255 255 / .3); }
+
+#low { position: absolute; display: flex; justify-content: center; gap: 14px; }
+.small { position: relative; flex: none; width: 44px; height: 44px; border-radius: 11px; }
+.small img { width: 100%; height: 100%; }
+.small .tag { position: absolute; left: 50%; bottom: calc(100% + 5px); width: max-content; max-width: 220px; transform: translateX(-50%); opacity: 0; pointer-events: none; }
+.small.on .tag { opacity: 1; }
+.small:is(.on, :focus-visible) { outline: 3px solid var(--tint); outline-offset: 2px; }
+
+@media (forced-colors: active) {
+  .tag, .x, #more { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+  #more::before { content: "+" / ""; font: 24px/1 var(--font); }
+  /* Windows would give buttons a ground of their own, over the live pictures. */
+  .hit, .desk { forced-color-adjust: none; outline: 1px solid CanvasText; }
+  .called { background: Canvas; color: CanvasText; }
+  .desk[aria-current]::after { border-color: Highlight; }
+  .win.on .hit, .desk:focus-visible, .small.on { outline: 3px solid Highlight; }
+}

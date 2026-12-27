@@ -1,0 +1,117 @@
+/* Notification Center: see DESIGN.md. The rules of a card also dress the banner (banner.html): it has a .notes > .list around its
+   .card for them, so a rule for the card alone begins with ".list .card". */
+.sheet.pop.loose:has(> main[data-view="notes"]) { overflow: visible; }
+/* Room for the shadows and for the round x at the corner, which stand out of the cards. */
+.sheet.pop > main[data-view="notes"] { margin: -6px -20px -30px; padding: 6px 20px 30px; scrollbar-width: none; }
+/* What is scrolled away fades out, glass and all. Outside the sheet a mask does nothing, so there it is cut. */
+.sheet.pop:is(.more-up, .more-down):has(> main[data-view="notes"]) {
+  mask: linear-gradient(rgb(0 0 0 / var(--up, 1)), #000 22px, #000 calc(100% - 26px), rgb(0 0 0 / var(--down, 1)));
+  mask-clip: no-clip;
+  clip-path: inset(var(--over, -6px) -24px var(--under, -44px));
+}
+.sheet.pop.more-up:has(> main[data-view="notes"]) { --up: 0; --over: 0px; }
+.sheet.pop.more-down:has(> main[data-view="notes"]) { --down: 0; --under: 0px; }
+
+.notes, .notes .list { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.notes .list { gap: 8px; margin-bottom: 16px; }
+.notes .list:has(> .sr:only-child) { margin: 0; }
+
+/* ---------- a card ---------- */
+.list .card { position: relative; display: flex; flex-direction: column; border-radius: 20px; }
+.list .card .face { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 16px 13px 13px; border-radius: inherit; text-align: left; transition: background-color var(--t); }
+.list .card .face:active { background: var(--fill); }
+.list .logo { flex: none; width: 32px; height: 32px; object-fit: contain; }
+/* A finished app icon is a tile of 103 in a picture of 128: the tile is what is 32 wide. 40 is a whole number of pixels on every screen. */
+.list .logo.tiled { width: 40px; height: 40px; margin: -4px; }
+.list .logo.chip { --c: var(--red); border-radius: 8px; }
+.list .logo.chip .ic { font-size: 17px; }
+.list .card .text { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; line-height: 16px; }
+.list .card .first { position: relative; display: flex; align-items: baseline; gap: 8px; }
+.list .card .first b { flex: 1; font-weight: 600; }
+.list .card .body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; font-weight: 450; letter-spacing: -.015em; overflow-wrap: anywhere; white-space: pre-line; }
+.list .card .body b { font-weight: 600; letter-spacing: 0; }
+.list .card .oops { margin: 0 13px 13px; }
+/* Only under the pointer, or while the keyboard is on the card. A click leaves the focus behind, but none of this. */
+.list .card time { flex: none; white-space: nowrap; }
+.list .card:not(:hover, :has(:focus-visible)) time { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* A card with a title only is so low that "Options" would lie on the time: there both stand in one line. */
+.list .card:not(:has(.body)):has(.opts:not([hidden]) + .does[hidden]) time { margin-right: 72px; }
+.list .card .x { position: absolute; left: -6px; top: -6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ground-2); color: var(--ink-2); box-shadow: 0 0 0 .5px var(--stroke), 0 1px 4px rgb(0 0 0 / .35); }
+.list .card .x .ic { font-size: 8px; font-weight: 700; }
+.list .card .opts { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 10px; background: var(--ground-2); box-shadow: 0 0 0 .5px var(--stroke), var(--shadow-s); font-size: 11px; font-weight: 500; line-height: 20px; }
+.list .card:not(:has(.body)) .opts[aria-expanded="false"] { top: 19px; bottom: auto; }
+.list .card .opts .ic { font-size: 7px; }
+.list .card .opts[aria-expanded="true"] { bottom: 12px; }
+.list .card .opts[aria-expanded="true"] .ic { rotate: 180deg; }
+.list .card :is(.x, .opts) { opacity: 0; transition: opacity var(--t); }
+.list .card:is(:hover, :has(:focus-visible)) :is(.x, .opts) { opacity: 1; }
+/* The three buttons in one row beside "Options". */
+.list .card .does { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 82px 10px 57px; }
+.list .card .does .btn { height: 24px; padding: 0 11px; font-size: 12px; }
+
+/* ---------- a stack: the edges of the next two. Under the canvas of the glass, so that only what stands out shows. ---------- */
+/* In the tone of the card: glass.js tells the sheet its tint and, in data-tint, how much of it there is. */
+.sheet.pop { --edge: color-mix(in srgb, var(--glass-tint, var(--ground)) 62%, rgb(255 255 255 / .35)); }
+@supports (width: attr(data-x type(<number>), 1px)) {
+  .sheet.pop[data-tint] { --much: attr(data-tint type(<number>), .6); --edge: color-mix(in srgb, var(--glass-tint, var(--ground)) calc(var(--much) * 100%), transparent); }
+}
+.list .pile { position: relative; padding-bottom: 8px; }
+.list .pile.deep { padding-bottom: 14px; }
+.list .pile > i { position: absolute; left: 12px; right: 12px; top: 16px; bottom: 0; border-radius: 20px; z-index: -2; background: var(--edge); box-shadow: inset 0 -.5px 0 .5px color-mix(in srgb, var(--sheen) 45%, transparent), var(--shadow-s); }
+.list .pile.deep > i { bottom: 6px; }
+.list .pile.deep > i + i { left: 24px; right: 24px; bottom: 0; z-index: -3; opacity: .8; }
+.no-glass .list .pile > i { background: var(--ground-2); box-shadow: inset 0 0 0 1px var(--stroke), var(--shadow-s); }
+
+/* ---------- heads and capsules ---------- */
+/* Straight on what lies behind the panel. --halo comes from desktop/shade.js; letters of this size need 3:1, so not all of it. */
+.on-wall { --h: calc(var(--halo, 1) * .6); color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / .4), 0 0 2.5px rgb(0 0 0 / var(--h)), 0 0 2.5px rgb(0 0 0 / var(--h)), 0 0 2.5px rgb(0 0 0 / var(--h)); }
+.bright .on-wall { color: #1d1d1f; text-shadow: 0 0 3px rgb(255 255 255 / var(--h)), 0 0 3px rgb(255 255 255 / var(--h)); }
+.list .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.list .bar h2 { flex: 1; margin: -4px; padding: 4px 4px 4px 5px; font: 600 17px/20px var(--font-display); letter-spacing: .005em; }
+.list > * + .head { margin-top: 8px; }
+.list .bar.end { justify-content: center; }
+.list .open { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.notes .capsule { flex: none; height: 24px; padding: 0 10px; border-radius: 12px; font-size: 11px; font-weight: 500; line-height: 24px; color: var(--ink-2); transition: background-color var(--t), color var(--t); }
+.notes button.capsule:hover { background: var(--fill-hover); color: var(--ink); }
+.notes button.capsule:active { background: var(--fill-press); }
+.list .bar .capsule { height: 20px; border-radius: 10px; line-height: 20px; }
+.notes .capsule.disc { display: grid; place-items: center; width: 24px; padding: 0; }
+.notes .capsule.disc .ic { font-size: 11px; font-weight: 500; }
+.list .bar .capsule.disc { width: 20px; }
+.list .bar .capsule.disc .ic { font-size: 11px; font-weight: 400; }
+.notes .capsule.disc span { display: none; }
+.notes .capsule.disc.sure { width: auto; padding: 0 10px; color: var(--ink); }
+.notes .capsule.disc.sure .ic { display: none; }
+.notes .capsule.disc.sure span { display: block; }
+.list .bar .oops { flex: 1 0 100%; background: var(--ground); }
+.notes .empty { justify-self: center; margin: 0; font-weight: 600; }
+
+.list .ask-card { flex-direction: row; gap: 12px; padding: 13px; }
+.list .ask-card .text { gap: 4px; justify-items: start; }
+.list .ask-card p { margin: 0 0 6px; }
+.list .ask-card b { font-weight: 600; }
+
+/* A piece without glass: what is too much for the glass (32 pieces) on a very high screen. */
+.notes .flat:not(.seat) { background: var(--ground); box-shadow: var(--shadow-s), inset 0 0 0 1px var(--stroke); }
+.notes button.capsule.flat:hover { background: var(--ground-2); }
+
+/* ---------- widgets: cards with a ground of their own (ui/widgets), small ones in pairs. Only their places are made here. ---------- */
+.notes .widgets { position: relative; display: grid; grid-template-columns: 164px 164px; gap: 16px; }
+.notes .widgets > :not(.seat[data-size="s"]) { grid-column: 1 / -1; }
+.notes .widgets > .empty { padding: 0 14px; border-radius: 14px; line-height: 28px; }
+.notes .seat { border-radius: 24px; }
+.notes .seat.gone { position: absolute; grid-area: auto; }
+.notes .foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.notes .foot > .oops { flex: 1 0 100%; order: 1; }
+.notes .widgets:not(:empty) + .foot { margin-top: 16px; }
+.notes :is(.widgets, .foot) > .oops { background: var(--ground); box-shadow: var(--shadow-s), inset 0 0 0 1px var(--stroke); }
+
+/* ---------- the menu of a card (finder/menu.js) ---------- */
+.pop-menu { position: fixed; z-index: 20; min-width: 160px; max-width: 300px; padding: 5px; overflow: hidden auto; border-radius: var(--r-menu); background: var(--ground-2); box-shadow: 0 0 0 .5px rgb(0 0 0 / .26), inset 0 0 0 .5px var(--sheen), var(--shadow); transition: opacity 110ms linear; }
+.pop-menu.away { opacity: 0; }
+.pop-menu:focus { outline: 0; }
+.pop-menu .row { height: 24px; white-space: nowrap; }
+.pop-menu .row:not(:focus):hover { background: none; color: inherit; }
+.pop-menu .row:focus { background: var(--lit); color: var(--on-lit); outline: 0; }
+.pop-menu .row > .ic.tick { width: 12px; margin: 0 -2px; font-size: 11px; }
+@media (forced-colors: active) { .on-wall { text-shadow: none; } .pop-menu { background: Canvas; } .pop-menu .row:focus, .pop-menu .row:focus > * { forced-color-adjust: none; background: Highlight; color: HighlightText; } }

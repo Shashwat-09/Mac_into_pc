@@ -1,0 +1,26 @@
+/* The sound view. Only where things go; what they look like is in kit.css. */
+.sound .part { display: grid; gap: 5px; grid-template-columns: minmax(0, 1fr); }
+.sound h2 { margin: 0 8px; font-weight: 600; }
+.sound .group.list { padding: 4px; }
+
+.sound .out { min-height: 40px; padding: 0 12px 0 6px; border-radius: 14px; }
+.sound .out > .cut { flex: 1; }
+.sound .out[aria-checked="true"] > .cut { font-weight: 600; }
+.sound .out > .ic { font-size: 14px; visibility: hidden; }
+.sound .out[aria-checked="true"] > .ic { visibility: visible; }
+
+.app { gap: 11px; min-height: 52px; padding: 6px 8px 4px; border-radius: 14px; }
+.app > img:first-child { position: relative; }
+.app > img:first-child, .app > .ic:first-child { width: 30px; height: 30px; font-size: 20px; line-height: 30px; }
+.app .mid { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.app .mid > div:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.app .slider { height: 20px; }
+.sound .list > .oops { margin: 2px 4px 6px; }
+.sound .slider.marks { padding: 0 8px; }
+
+/* the sheet of the mac style */
+.more.sound .part { gap: 0; }
+.more.sound h2 { margin: 6px 8px 3px; }
+.more.sound .part > .slider { height: 28px; margin: 2px 8px 0; }
+.more.sound .out { min-height: 36px; padding: 0 12px 0 8px; border-radius: 10px; }
+.more.sound .app { padding: 5px 8px; border-radius: 10px; font-weight: 500; }

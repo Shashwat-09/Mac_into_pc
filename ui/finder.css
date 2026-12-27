@@ -1,0 +1,206 @@
+/* Finder: what stands around the views. Frame, side, toolbar and pills: window.css. Sizes: DESIGN.md, "macOS 27". The views: finder/views.css. */
+:root.win { --side-w: 160px; --firm: -.05; --g-side: color-mix(in srgb, var(--side) 95%, transparent);
+  --pill: linear-gradient(#fefefe, #f8f8f8 40%, #fbfbfb); --pill-edge: 0 0 0 .67px rgb(0 0 0 / .1), 0 .5px 1.5px rgb(0 0 0 / .03), 0 4px 14px rgb(0 0 0 / .035);
+  --pane: var(--side); --quiet: #6b6b70; --foot: #737378; --soft: color-mix(in srgb, var(--ink) 68%, transparent); --tabbar: rgb(0 0 0 / .09); --tab-on: #ffffff; --dull: #6a6a6e; --dull-sign: #88888d;
+  --sidesign: oklch(from var(--tint) min(l, .62) c h); --menu: color-mix(in srgb, var(--over) 88%, transparent); }
+:root.win[data-theme="dark"] { --firm: .04; --pill: #3a3a3b; --pill-edge: inset 0 0 0 .5px rgb(255 255 255 / .18), inset 0 1px 0 rgb(255 255 255 / .08), 0 1px 4px rgb(0 0 0 / .18); --quiet: #a3a3a8; --foot: #a3a3a8; --tabbar: rgb(255 255 255 / .09); --tab-on: #5a5a5d; --dull: #a3a3a8; --dull-sign: #8e8e93; --sidesign: var(--glyph); }
+:root.win[data-clear] { --pane: color-mix(in srgb, var(--side) 40%, transparent); --quiet: var(--ink-2); --foot: var(--ink-2); --soft: var(--ink-2); }
+/* The whole window as glass: anything may lie behind it, so the signs of the side are stronger. */
+:root.win[data-clear]:not(.away-win) { --sidesign: oklch(from var(--tint) .45 c h); --glyph-2: #4a4a4f; }
+:root.win[data-clear][data-theme="dark"]:not(.away-win) { --g-side: color-mix(in srgb, var(--side) 74%, transparent); --sidesign: oklch(from var(--tint) .84 calc(c * .7) h); --glyph-2: #d6d6da; }
+:root.win[data-skin="solid"] { --menu: var(--over); }
+@media (prefers-reduced-transparency: reduce) { :root.win { --menu: var(--over); --pane: var(--side); } .pop-menu.pop-menu { -webkit-backdrop-filter: none; backdrop-filter: none; } }
+/* the seven tags */
+[data-tag] { --tag: #8e8e93; }
+[data-tag="red"] { --tag: #dc4534; } [data-tag="orange"] { --tag: #de8c34; } [data-tag="yellow"] { --tag: #e6be44; } [data-tag="green"] { --tag: #5db551; } [data-tag="blue"] { --tag: #2d67ec; } [data-tag="purple"] { --tag: #a558c6; }
+:root[data-theme="dark"] { & [data-tag="red"] { --tag: #f0584b; } & [data-tag="orange"] { --tag: #ec9a40; } & [data-tag="yellow"] { --tag: #f0ca50; } & [data-tag="green"] { --tag: #6bc45f; } & [data-tag="blue"] { --tag: #4b87f6; } & [data-tag="purple"] { --tag: #b96bd8; } & [data-tag="gray"] { --tag: #98989d; } }
+.tdot { flex: none; display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--tag); }
+
+#app { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+
+/* ---------- side ---------- */
+aside { position: relative; width: min(var(--side-w), 100vw - 344px); }
+.no-side aside { display: none; }
+.no-side #app { grid-template-columns: minmax(0, 1fr); }
+nav { flex: 1; min-height: 0; margin-top: -2px; padding: 0 1px 10px 10px; scrollbar-gutter: stable; } /* 9 more for the scroll bar */
+nav ul { list-style: none; margin: 0; padding: 0; }
+nav h2 { margin: 0; padding: 17px 9px 1px 7px; font: 600 11px/14px var(--font); color: var(--soft); }
+nav li { position: relative; }
+.place { font-weight: 450; }
+.place > :first-child { width: 20px; font-size: 19px; text-align: center; color: var(--glyph-2); }
+.place > svg:first-child { width: 22px; height: 22px; margin: 0 -1px; stroke-width: 1.2; }
+.place.own > :first-child { color: var(--sidesign); }
+.place > .tdot { width: 12px; height: 12px; margin: 0 4px; }
+.place[aria-current="page"] { background: var(--sel); font-weight: 700; }
+:root:not(.away-win) .place.own[aria-current="page"] > :first-child { color: oklch(from var(--sidesign) calc(l + var(--firm)) c h); } /* on grey the sign needs a little more */
+.away-win .place > :first-child:not(.tdot) { color: var(--glyph-2); }
+.away-win:not([data-clear]) :is(aside, nav h2) { color: var(--dull); }
+.away-win:not([data-clear]) .place[aria-current="page"] { background: color-mix(in srgb, var(--ink) 6%, transparent); color: color-mix(in srgb, var(--ink) 74%, transparent); }
+li:has(.eject) .place { padding-right: 27px; }
+.place > .both { display: flex; flex-wrap: wrap; height: 1lh; min-width: 0; overflow: hidden; white-space: pre; } .both > .cut { max-width: 100%; }
+.eject { position: absolute; right: 5px; top: 5px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 11px; color: var(--glyph-2); }
+.eject svg { width: 13px; height: 13px; }
+.eject:hover { background: var(--sel); }
+.edge { position: absolute; z-index: 3; right: -3px; top: 0; bottom: 0; width: 7px; cursor: col-resize; touch-action: none; }
+.edge::after { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 2px; }
+.edge:is(.held, :focus-visible)::after { background: rgb(var(--tint-rgb) / .6); }
+.edge:focus-visible { outline: 0; }
+svg.own { display: block; }
+/* Something is dragged over it. Only the frame: the files have a ring of their own (views.css). */
+:is(.place, .crumb, .ftab).drop { background: var(--lit) !important; color: var(--on-lit) !important; }
+:is(.place, .crumb, .ftab).drop > :first-child:not(.tdot) { color: inherit; }
+
+/* ---------- toolbar ---------- */
+main { container: main / inline-size; position: relative; min-width: 0; height: 100%; display: flex; flex-direction: column; background: var(--g-page); }
+#slot { display: flex; padding: 0 4px 0 11px; }
+.pill hr { height: 19px; margin: 0; background: color-mix(in srgb, var(--ink) 17%, transparent); transition: opacity var(--t); }
+.pill button[aria-checked="true"] + hr, .pill hr:has(+ [aria-checked="true"]) { opacity: 0; }
+.pill button svg { width: 21px; height: 21px; } .pill #tag svg { width: 22px; height: 22px; }
+.pill :is([data-view="icons"], #view, #more) .ic { font-size: 19px; } .pill [data-view="list"] .ic { font-size: 18px; }
+.pill.views button { min-width: 34px; height: 28px; margin: 0 2px; border-radius: 14px; }
+.pill.nav button { min-width: 33px; } .pill.nav .ic { font-size: 18px; -webkit-text-stroke: .5px currentColor; }
+.pill.acts { padding: 3px 2px; } .pill.acts button { min-width: 36px; }
+.pill:is(.drop-down, .one-view) button { display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 42px; }
+.pill button svg.mini { width: 9px; height: 9px; stroke-width: 2.6; }
+.pill button svg.mini.two { width: 11px; height: 15px; stroke-width: 1.9; }
+/* The sign of the folder comes only under the pointer. Its margins take its width back, so the title stands where it stands without it. */
+#mark { flex: none; position: relative; z-index: 1; display: grid; place-items: center; width: 16px; height: 16px; margin: 0 -11px 0 -13px; color: var(--title); opacity: 0; transform: translateX(5px); pointer-events: none; }
+#mark:hover, #mark:has(+ #title:is(:hover, :focus)) { opacity: 1; transform: none; pointer-events: auto; }
+#mark:empty { display: none; } #mark > * { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { #mark { transition: opacity 150ms var(--ease), transform 150ms var(--ease); } }
+#mark :is(img, svg) { width: 16px; height: 16px; object-fit: contain; } #mark .ic { font-size: 15px; } #mark .tdot { width: 12px; height: 12px; }
+.away-win #mark > * { opacity: .6; filter: grayscale(1); }
+.away-win .pill { background: color-mix(in srgb, var(--ink) 7%, var(--ground)); color: var(--dull-sign); }
+.away-win .pill [aria-checked="true"] { color: var(--dull); }
+.pill button:disabled { color: color-mix(in srgb, var(--ink) 36%, transparent); }
+#title { margin-left: 4px; min-width: 24px; }
+.gap { flex: 1 1 0; height: 100%; }
+.one-view { display: none; }
+.wait { flex: none; width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(transparent 20%, var(--ink-2)); -webkit-mask: radial-gradient(circle, #0000 4.6px, #000 5.2px); mask: radial-gradient(circle, #0000 4.6px, #000 5.2px); animation: turn .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .wait { animation: none; } }
+@keyframes turn { to { transform: rotate(1turn); } }
+.find { padding: 0; } .find #look { min-width: 36px; height: 36px; border-radius: 18px; } .find #look .ic { font-size: 18px; -webkit-text-stroke: .25px currentColor; }
+.find input { width: 134px; height: 28px; border: 0; padding: 0; background: none; color: var(--ink); user-select: text; }
+.find input:focus { outline: 0; }
+.find input::placeholder { color: var(--quiet); opacity: 1; }
+.find:has(input:focus) { box-shadow: 0 0 0 3px rgb(var(--tint-rgb) / .55), var(--pill-edge); }
+.find.open { width: 200px; min-width: 140px; flex-shrink: 999999; } /* so much that the title loses not even a part of a pixel, or it ends in dots */ .find.open input { min-width: 0; } .find.wide { width: 296px; } .find.wide input { width: 230px; }
+.find.open #look { min-width: 32px; padding-left: 4px; background: none; } .find.open #look .ic { font-size: 14px; }
+.find #clear { min-width: 24px; height: 24px; } .find #clear .ic { font-size: 13px; }
+/* The side of the gallery reaches up behind the toolbar. */
+@container main (min-width: 521px) { main:has(.tabhost:not(.behind, .failed) > .fv[data-view="gallery"] > .v-side)::before { content: ""; position: absolute; right: 0; top: 0; width: 250px; height: calc(var(--bar-h) + var(--tabs, 0px)); background: var(--pane); } }
+main:has(> .ftabs:not([hidden])) { --tabs: 32px; }
+@container main (max-width: 680px) { .views { display: none; } .one-view { display: flex; } }
+/* While searching the title is long and the field open: the views, then Share and Tags make room, and last the field gets shorter. */
+@container main (max-width: 860px) { .wbar:has(.find.open) .views { display: none; } .wbar:has(.find.open) .one-view { display: flex; } }
+@container main (max-width: 740px) { .wbar:has(.find.open) :is(#share, #tag) { display: none; } }
+@container main (max-width: 490px) { #share, #tag { display: none; } .pill.acts button { min-width: 30px; } }
+@container main (max-width: 380px) { #mark { display: none; } #mark + #title { margin-left: 2px; } .wbar { gap: 7px; } }
+@container main (max-width: 460px) { .wbar:has(.find.open) :is(#mark, #title, .gap, .pill:not(.find, .nav)) { display: none; } .find.open { flex: 1; width: auto; } .find input { flex: 1; min-width: 0; } .facts .free { display: none; } }
+
+/* ---------- tabs ---------- */
+.ftabs { flex: none; position: relative; z-index: 2; display: flex; align-items: flex-start; gap: 4px; height: 32px; margin-top: -2px; padding: 0 8px; }
+.moved .wbar:has(+ .ftabs:not([hidden])) { box-shadow: none; } .moved .ftabs { box-shadow: 0 1px 0 var(--hair); }
+.tablist { flex: 1; min-width: 0; display: flex; height: 28px; padding: 2px; border-radius: 14px; background: var(--tabbar); }
+.ftab { position: relative; flex: 1 1 0; min-width: 0; border-radius: 12px; }
+.ftab .name { display: block; width: 100%; height: 24px; padding: 0 26px; border-radius: 12px; color: var(--soft); font-size: 11px; font-weight: 500; text-align: center; }
+.ftab .cut { display: block; }
+.ftab .name:hover { color: var(--ink); }
+.ftab .name[aria-selected="true"] { background: var(--tab-on); color: var(--ink); box-shadow: 0 0 0 .5px rgb(0 0 0 / .05), 0 1px 3px rgb(0 0 0 / .08); }
+.ftab .x { position: absolute; left: 4px; top: 3px; width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center; opacity: 0; }
+.ftab .x::before { content: ""; position: absolute; inset: -2px; }
+.ftab .x .ic { font-size: 9px; }
+.ftab .x:hover { background: var(--pill-on); }
+.ftab:hover .x, .ftab .x:focus-visible { opacity: 1; }
+.add { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 14px; background: var(--pill); box-shadow: var(--pill-edge); }
+.add:hover { background: linear-gradient(var(--pill-on), var(--pill-on)), var(--pill); } .add .ic { font-size: 13px; }
+.away-win .tablist { color: var(--ink-2); } .away-win .add { background: color-mix(in srgb, var(--ink) 5%, var(--ground)); box-shadow: inset 0 0 0 .5px var(--hair); }
+
+/* ---------- content ---------- */
+.stage { position: relative; flex: 1; min-height: 0; display: flex; }
+#content { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+/* Every tab keeps its own views, so that scroll and selection stay. Not display: none, that would forget where they were. */
+#content > .tabhost { position: absolute; inset: 0; transition: opacity var(--t); }
+#content > .tabhost.behind { visibility: hidden; pointer-events: none; }
+#content > .tabhost.slow { opacity: .4; }
+#content > .tabhost.failed { visibility: hidden; }
+#nothing { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 32px 16px; text-align: center; pointer-events: none; }
+#nothing b { font: 600 15px/20px var(--font-display); }
+#nothing span { max-width: 380px; color: var(--ink-2); }
+#nothing .btn { margin-top: 8px; pointer-events: auto; }
+#say { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: calc(100% - 24px); margin: 0; padding: 7px 14px; border-radius: 15px; background: var(--over); box-shadow: 0 0 0 .5px var(--stroke), var(--shadow-s); z-index: 5; font-size: 12px; user-select: text; }
+
+/* ---------- path bar and status bar ---------- */
+#foot { flex: none; font-size: 11px; font-weight: 450; line-height: 16px; color: var(--foot); }
+#foot > div { display: flex; align-items: center; box-shadow: inset 0 1px 0 var(--hair); }
+.pathbar { height: 28px; padding: 0 12px; }
+.crumbs { flex: 1; display: flex; align-items: center; gap: 0; min-width: 0; margin-left: -4px; overflow: hidden; }
+.crumb { flex: none; display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 4px; border-radius: 6px; }
+.crumb.bare .cut { display: none; }
+.crumbs .gone, .more[hidden] { display: none; }
+.crumbs .more { flex: none; display: flex; align-items: center; gap: 4px; padding-left: 4px; }
+.crumbs.cutoff .crumb:last-child { flex: 0 1 auto; min-width: 24px; }
+.crumb:focus-visible { outline-offset: -3px; }
+.crumb img, .crumb > svg { flex: none; width: 14px; height: 14px; object-fit: contain; } .crumb > .ic { flex: none; font-size: 13px; } .crumb > .tdot { width: 10px; height: 10px; }
+.crumb:hover { background: var(--sel); color: var(--ink); }
+.sep { flex: none; font-size: 8px; -webkit-text-stroke: .4px currentColor; margin: 0 .5px 0 -.5px; }
+#foot > .status { position: relative; justify-content: center; height: 28px; padding: 0 108px; }
+.facts { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status .range { position: absolute; right: 14px; top: 6px; width: 80px; }
+#foot.no-path > .pathbar { display: none; }
+/* Off means off to the eye only: a screen reader still hears how many are chosen. */
+#foot.no-status > .status { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.no-status .range { visibility: hidden; }
+
+/* The slider of window.css as a real range field. --f: 0 to 1. */
+.range { -webkit-appearance: none; appearance: none; height: 16px; margin: 0; border-radius: 8px; background: none; }
+.range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(var(--tint), var(--tint)) 0 0 / calc(9px + (100% - 18px) * var(--f, 0)) 100% no-repeat, var(--off); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 15px; margin-top: -5.5px; border-radius: 7.5px; background: #fff; box-shadow: var(--knob-edge); }
+
+/* ---------- menus ---------- */
+.pop-menu { position: fixed; z-index: 100; min-width: 190px; max-width: 340px; padding: 5px; overflow: hidden auto; border-radius: var(--r-menu); background: var(--menu); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: 0 0 0 .5px rgb(0 0 0 / .1), inset 0 0 0 .5px var(--sheen), 0 8px 26px rgb(0 0 0 / .2), 0 1px 5px rgb(0 0 0 / .08); transition: opacity 110ms linear; }
+:root[data-theme="dark"] .pop-menu { box-shadow: 0 0 0 .5px rgb(0 0 0 / .5), inset 0 0 0 .67px rgb(255 255 255 / .16), var(--shadow); }
+.pop-menu:focus { outline: 0; }
+.pop-menu.away { opacity: 0; }
+.pop-menu .row { height: 24px; white-space: nowrap; }
+.pop-menu .row:not(:focus-visible, .hot, :focus):hover { background: none; color: inherit; }
+.pop-menu .row:is(:focus, .hot) { background: var(--lit); color: var(--on-lit); outline: 0; }
+.pop-menu .row:focus > .end { color: inherit; }
+.pop-menu .row > .tick { flex: none; width: 13px; height: auto; border-radius: 0; background: none; font-size: 12px; text-align: center; }
+.pop-menu.checks .row { padding-left: 5px; }
+.pop-menu .row > .sg { flex: none; width: 18px; font-size: 14px; text-align: center; } .pop-menu .row > .sg:empty { display: none; } .pop-menu.here .row > .sg { width: auto; margin-right: -2px; font-size: 13px; }
+.pop-menu .row > .tdot { margin: 0 3px; }
+.pop-menu .row > .end { padding-left: 18px; }
+.pop-menu.here .row > .end:not(.more) { display: none; } /* a menu at the pointer shows no keys, as on the Mac */
+.pop-menu .more { font-size: 10px; -webkit-text-stroke: .5px currentColor; }
+.pop-menu .rule { margin: 5px 11px 5px 9px; background: var(--hair); }
+.pop-menu.checks .rule { margin-left: 26px; }
+.sizer { display: flex; align-items: center; gap: 12px; height: 28px; padding: 0 9px; font-weight: 450; }
+.checks .sizer { padding-left: 26px; }
+.sizer input { flex: 1; min-width: 0; }
+.sizer input:focus-visible { outline: 3px solid rgb(var(--tint-rgb) / .6); outline-offset: 2px; }
+.tagrow { display: flex; padding: 1px 4px; }
+.tagrow button { position: relative; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; }
+.tagrow button::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--tag); }
+.tagrow button:is(:hover, :focus)::before { box-shadow: 0 0 0 2px var(--over), 0 0 0 3.5px var(--tag); }
+.tagrow button:focus { outline: 0; }
+.tagrow [aria-checked="true"]::after { content: ""; position: absolute; left: 9.5px; top: 10px; width: 7px; height: 4px; border: solid #fff; border-width: 0 0 1.6px 1.6px; rotate: -45deg; filter: drop-shadow(0 0 .7px rgb(0 0 0 / .8)); }
+
+/* ---------- more contrast ---------- */
+@media (prefers-contrast: more) { :root.win.win.win { --soft: var(--ink); --quiet: var(--ink); --foot: var(--ink); --dull: var(--ink); --dull-sign: var(--ink-2); --title: var(--ink); --pill-edge: 0 0 0 1px color-mix(in srgb, var(--ink) 55%, transparent); } }
+
+/* ---------- Windows' contrast themes ---------- */
+@media (forced-colors: active) {
+  body { background: Canvas; }
+  #say, .tablist, .add, .pop-menu { border: 1px solid ButtonBorder; }
+  .wside { background: Canvas; border-right: 1px solid ButtonBorder; }
+  #foot > div { border-top: 1px solid ButtonBorder; }
+  .place[aria-current="page"], .ftab .name[aria-selected="true"], .pill button[aria-checked="true"], .pop-menu .row:is(:focus, .hot), :is(.place, .crumb, .ftab).drop { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+  .place[aria-current="page"] > :not(.tdot), .pop-menu .row:is(:focus, .hot) > * { color: HighlightText !important; }
+  .place > :first-child { color: CanvasText; }
+  .pop-menu { background: Canvas !important; }
+  .lights button, .tdot, .tagrow button, .range { forced-color-adjust: none; }
+  .tagrow button:focus { outline: 2px solid Highlight; }
+  .pill button:disabled { color: GrayText; }
+  .wait { forced-color-adjust: none; background: conic-gradient(transparent 20%, CanvasText); }
+}

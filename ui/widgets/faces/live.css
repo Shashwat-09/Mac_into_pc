@@ -1,0 +1,105 @@
+/* Batteries, Activity, Now Playing, Photos. */
+
+/* ---------- a ring with its sign ---------- */
+.w[data-kind="batteries"] .wl-ring, .w[data-kind="system"] .wl-ring { position: relative; display: grid; place-items: center; }
+.w[data-kind="batteries"] .wl-round, .w[data-kind="system"] .wl-round { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
+.w[data-kind="batteries"] .wl-track, .w[data-kind="system"] .wl-track { stroke: var(--w-line); }
+.w[data-kind="batteries"] .wl-arc, .w[data-kind="system"] .wl-arc { stroke: var(--c); stroke-linecap: round; }
+.w[data-kind="batteries"] .wl-sign, .w[data-kind="system"] .wl-sign { width: 26px; height: 26px; fill: none; stroke: var(--w-ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.w[data-kind="batteries"] .wl-big, .w[data-kind="system"] .wl-big { font: 600 17px/20px var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+/* ---------- a widget with nothing to show ---------- */
+.w[data-kind="batteries"] .wl-none, .w[data-kind="music"] .wl-none, .w[data-kind="photos"] .wl-none { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+.w[data-kind="batteries"] .wl-none b, .w[data-kind="music"] .wl-none b, .w[data-kind="photos"] .wl-none b { font-weight: 600; }
+.w[data-kind="batteries"] .wl-none p { margin: 0; max-width: 200px; font-size: 11px; line-height: 14px; color: var(--w-ink-2); text-wrap: balance; }
+.w[data-kind="batteries"] .wl-none .wl-sign { width: 32px; height: 32px; stroke: var(--w-ink-2); }
+.w[data-kind="music"] .wl-none .ic, .w[data-kind="photos"] .wl-none .ic { font-size: 30px; margin-bottom: 4px; color: var(--w-ink-2); }
+
+/* ---------- Batteries ---------- */
+.w[data-kind="batteries"] { --good: #30d158; --low: #ffd600; --out: #ff5a52; }
+:root[data-theme="light"] .w[data-kind="batteries"] { --good: #178a38; --low: #a87900; --out: #d70015; }
+:root .w[data-kind="batteries"].mono { --good: #fff; --low: #fff; --out: #fff; }
+.w[data-kind="batteries"] .wl-bats { height: 100%; display: grid; grid-template-columns: repeat(2, 56px); justify-content: space-between; align-content: space-between; }
+.w[data-kind="batteries"][data-size="m"] .wl-bats { grid-template-columns: repeat(4, 60px); align-content: center; }
+.w[data-kind="batteries"] .wl-bat { --c: var(--good); display: grid; justify-items: center; gap: 9px; }
+.w[data-kind="batteries"] .wl-bat[data-level="low"] { --c: var(--low); }
+.w[data-kind="batteries"] .wl-bat[data-level="out"] { --c: var(--out); }
+.w[data-kind="batteries"] .wl-big { height: 20px; }
+.w[data-kind="batteries"] .wl-bolt { position: absolute; top: -5px; left: calc(50% - 7px); width: 14px; height: 14px; fill: var(--w-ink); visibility: hidden; }
+.w[data-kind="batteries"] .charging .wl-bolt { visibility: visible; }
+/* The ring makes room for the bolt, whatever lies behind the card. */
+.w[data-kind="batteries"] .charging .wl-round { -webkit-mask: radial-gradient(circle 9px at 50% 2px, #0000 96%, #000); mask: radial-gradient(circle 9px at 50% 2px, #0000 96%, #000); }
+
+/* ---------- Activity ---------- */
+.w[data-kind="system"] { --cpu: #3ba0ff; --mem: #30d158; --disk: #ff9f3d; }
+:root[data-theme="light"] .w[data-kind="system"] { --cpu: #0070e0; --mem: #178a38; --disk: #c25a00; }
+:root .w[data-kind="system"].mono { --cpu: #fff; --mem: #fff; --disk: #fff; }
+.w[data-kind="system"] [data-what="cpu"] { --c: var(--cpu); }
+.w[data-kind="system"] [data-what="mem"] { --c: var(--mem); }
+.w[data-kind="system"] [data-what="disk"] { --c: var(--disk); }
+.w[data-kind="system"] b { font-weight: 600; }
+.w[data-kind="system"] .wl-small { font-size: 11px; line-height: 14px; color: var(--w-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.w[data-kind="system"] .wl-dials { height: 100%; display: flex; align-items: center; justify-content: space-between; }
+.w[data-kind="system"] .wl-dial { width: 62px; display: grid; justify-items: center; }
+.w[data-kind="system"] .wl-dial .wl-big { margin-top: 9px; }
+.w[data-kind="system"] .wl-two { height: 100%; display: grid; grid-template-columns: 148px 148px; gap: 16px; }
+.w[data-kind="system"] .wl-cpu { display: grid; grid-template-columns: 1fr auto; align-content: space-between; }
+.w[data-kind="system"] .wl-now { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.w[data-kind="system"] .wl-graph { grid-column: 1 / -1; width: 148px; height: 84px; overflow: visible; margin-bottom: 8px; background: linear-gradient(var(--w-line) 1px, #0000 1px) 0 0 / 100% 42px, linear-gradient(var(--w-line), var(--w-line)) bottom / 100% 1px no-repeat; }
+.w[data-kind="system"] .wl-line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.w[data-kind="system"] .wl-rows { display: grid; align-content: space-between; }
+.w[data-kind="system"] .wl-row { display: grid; gap: 7px; }
+.w[data-kind="system"] .wl-bar { height: 8px; border-radius: 4px; background: var(--w-line); overflow: hidden; }
+.w[data-kind="system"] .wl-bar i { display: block; height: 100%; border-radius: 4px; background: var(--c); }
+
+/* ---------- Now Playing: always white on a dark ground of its own ---------- */
+.w[data-kind="music"] .wl-song { --w-ink: #fff; --w-ink-2: rgb(255 255 255 / .9); --w-line: rgb(255 255 255 / .28); color: var(--w-ink); height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+.w[data-kind="music"] .wl-song b { font-weight: 600; overflow: hidden; text-align: left; }
+.w[data-kind="music"] .wl-small { font-size: 11px; line-height: 14px; color: var(--w-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.w[data-kind="music"] :is(.wl-art, .wl-back, .wl-shade) { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+.w[data-kind="music"] :is(.wl-art, .wl-back) > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.w[data-kind="music"] .wl-ground { display: grid; place-items: center; background: linear-gradient(150deg, oklch(.56 .13 var(--h)), oklch(.36 .11 calc(var(--h) + 50))); }
+.w[data-kind="music"] .wl-ground .ic { font-size: 46px; color: #fff; }
+.w[data-kind="music"][data-size="s"] .wl-ground { padding-bottom: 36px; }
+.w[data-kind="music"][data-size="s"] .wl-song b { text-overflow: ellipsis; white-space: nowrap; }
+.w[data-kind="music"] .wl-shade { background: linear-gradient(rgb(0 0 0 / 0) 34%, rgb(0 0 0 / .62) 66%, rgb(0 0 0 / .76)); box-shadow: inset 0 0 0 .5px var(--w-line); border-radius: 24px; }
+.w[data-kind="music"] .wl-back { z-index: -2; }
+.w[data-kind="music"] .wl-back > * { inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); filter: blur(26px) saturate(1.5); }
+.w[data-kind="music"] .wl-back .ic { visibility: hidden; }
+.w[data-kind="music"] .wl-back::after { content: ""; position: absolute; inset: 0; z-index: 1; background: rgb(0 0 0 / .6); }
+/* In calm glass the wide one keeps only its cover. */
+.w[data-kind="music"].mono .wl-back { display: none; }
+.w[data-kind="music"][data-size="m"] .wl-art { inset: 16px auto 16px 16px; width: 132px; border-radius: 12px; box-shadow: 0 4px 14px rgb(0 0 0 / .3); }
+.w[data-kind="music"][data-size="m"] .wl-song { padding-left: 148px; justify-content: space-between; }
+.w[data-kind="music"] .wl-text { display: grid; gap: 2px; }
+.w[data-kind="music"][data-size="m"] .wl-song b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.w[data-kind="music"] .wl-time { height: 4px; margin-top: auto; border-radius: 2px; background: var(--w-line); overflow: hidden; }
+.w[data-kind="music"] .wl-time i { display: block; height: 100%; background: #fff; transform-origin: 0 50%; transition: transform 240ms linear; }
+.w[data-kind="music"] .wl-keys { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 10px; }
+.w[data-kind="music"] .wl-key { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; transition: transform 110ms var(--ease), opacity 110ms linear; }
+.w[data-kind="music"] .wl-key:active { transform: scale(.92); }
+.w[data-kind="music"] .wl-key .ic { font-size: 17px; }
+.w[data-kind="music"] .wl-play { width: 34px; height: 34px; background: rgb(255 255 255 / .2); }
+.w[data-kind="music"][data-size="s"] .wl-play { position: absolute; top: 12px; right: 12px; background: rgb(0 0 0 / .62); }
+.w[data-kind="music"] .wl-key:focus-visible { outline-color: #fff; outline-width: 2px; }
+
+/* ---------- Photos ---------- */
+.w[data-kind="photos"] .wl-photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; background: var(--w-fill); }
+.w[data-kind="photos"] > img, .w[data-kind="photos"] .wl-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 36%; }
+.w[data-kind="photos"] .wl-photo::after { content: ""; position: absolute; inset: 0; border-radius: 24px; box-shadow: inset 0 0 0 .5px var(--w-line); }
+.w[data-kind="photos"] .wl-photo:focus-visible { border-radius: 24px; outline-offset: -4px; }
+.w[data-kind="photos"] .wl-choose { height: 28px; margin-top: 6px; padding: 0 12px; border-radius: 14px; background: var(--w-fill); white-space: nowrap; }
+/* A light fill over a bright wallpaper would leave too little for the white words. */
+.w[data-kind="photos"].mono .wl-choose { background: rgb(0 0 0 / .3); }
+
+@media (prefers-reduced-transparency: reduce) { .w[data-kind="music"][data-size="s"] .wl-play { background: #1c1c1e; } }
+@media (forced-colors: active) {
+  .w[data-kind="batteries"] .wl-bat, .w[data-kind="system"] [data-what] { --c: Highlight; }
+  :root .w[data-kind="batteries"], :root .w[data-kind="system"] { --w-line: GrayText; }
+  .w[data-kind="system"] .wl-bar, .w[data-kind="system"] .wl-bar i, .w[data-kind="music"] .wl-time, .w[data-kind="music"] .wl-time i { forced-color-adjust: none; }
+  .w[data-kind="system"] .wl-bar, .w[data-kind="music"] .wl-time { background: Canvas; box-shadow: inset 0 0 0 1px CanvasText; }
+  .w[data-kind="system"] .wl-bar i, .w[data-kind="music"] .wl-time i { background: Highlight; }
+  .w[data-kind="music"] .wl-song { --w-ink: CanvasText; --w-ink-2: CanvasText; --w-line: CanvasText; }
+  .w[data-kind="music"] :is(.wl-back, .wl-shade) { display: none; }
+  .w[data-kind="music"] .wl-key, .w[data-kind="photos"] .wl-choose { background: ButtonFace; color: ButtonText; border: 1px solid ButtonBorder; }
+}

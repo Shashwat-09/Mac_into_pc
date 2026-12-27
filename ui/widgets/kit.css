@@ -1,0 +1,23 @@
+/* The card of every widget. A face places its own things in it and uses only these colours. */
+.w {
+  --plate: #1c1c1e; --w-ink: #fff; --w-ink-2: rgb(255 255 255 / .72); --w-line: rgb(255 255 255 / .14); --w-fill: rgb(255 255 255 / .1); --w-red: #ff6961; --w-red-fill: #e0302a;
+  position: relative; isolation: isolate; width: 164px; height: 164px; padding: 16px; border-radius: 24px; overflow: hidden; contain: strict;
+  background: var(--plate); color: var(--w-ink); font: 500 13px/16px var(--font); text-align: left; box-shadow: var(--shadow-s), inset 0 0 0 .5px var(--w-line), inset 0 .5px .5px rgb(255 255 255 / .22), inset 0 -.5px .5px rgb(255 255 255 / .22);
+}
+:root[data-theme="light"] .w { --plate: #fff; --w-ink: #1d1d1f; --w-ink-2: rgb(29 29 31 / .74); --w-line: rgb(0 0 0 / .1); --w-fill: rgb(0 0 0 / .06); --w-red: #d8302a; }
+.w[data-size="m"] { width: 344px; } .w[data-size="l"] { width: 344px; height: 344px; }
+.w > * { min-width: 0; }
+.w-none { margin: 0; color: var(--w-ink-2); }
+.w button { color: inherit; font: inherit; text-align: inherit; border-radius: 8px; }
+.w button:active { opacity: .7; }
+/* While another window is in front (or always, as chosen): clear glass without colour of its own, as on the Mac. `--paper` is the blurred
+   wallpaper, `--veil` how much shade white words need over this piece of it: the desktop works that out (desktop/shade.js). */
+:root .w.mono { --plate: rgb(28 28 30 / max(var(--least, .14), var(--veil, .68))); --w-ink: #fff; --w-ink-2: rgb(255 255 255 / .86); --w-line: rgb(255 255 255 / .22); --w-fill: rgb(255 255 255 / .16); --w-red: #fff; --w-red-fill: rgb(255 255 255 / .3);
+  background: linear-gradient(var(--plate), var(--plate)), var(--paper, none) center / 100vw 100vh fixed, #3a3a3c; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .16), inset 0 1px .5px -.5px rgb(255 255 255 / .3), inset 0 -1px .5px -.5px rgb(255 255 255 / .16); }
+.w > * { transition: filter 260ms linear; }
+.w.mono > * { filter: grayscale(1); }
+:root[data-theme="dark"] .w.mono { --least: .5; }
+:root[data-skin="solid"] .w.mono { background: #2c2c2e; }
+@media (prefers-reduced-transparency: reduce) { :root .w.mono { background: #2c2c2e; } }
+@media (prefers-contrast: more) { :root .w.w { --w-ink-2: var(--w-ink); --w-line: color-mix(in srgb, var(--w-ink) 60%, transparent); } }
+@media (forced-colors: active) { :root .w.w { --plate: Canvas; --w-ink: CanvasText; --w-ink-2: CanvasText; border: 1px solid CanvasText; } }

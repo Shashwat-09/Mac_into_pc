@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" class="win" data-theme="dark" data-skin="glass" data-white>
+<head>
+<meta charset="utf-8">
+<title>Open</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="window.css">
+<link rel="stylesheet" href="finder.css">
+<link rel="stylesheet" href="finder/views.css">
+<link rel="stylesheet" href="chooser.css">
+</head>
+<body>
+<div class="frame" id="sheet" role="dialog" aria-labelledby="message">
+  <p id="message" class="cut" data-tauri-drag-region></p>
+  <section id="fields" hidden data-tauri-drag-region>
+    <label for="name">Save As:</label>
+    <input id="name" class="field" type="text" autocomplete="off" spellcheck="false" maxlength="32000">
+    <span class="label" id="where-label">Where:</span>
+    <button type="button" id="where" class="popb" aria-labelledby="where-label where" aria-haspopup="menu" aria-expanded="false"></button>
+    <button type="button" id="fold" class="round" aria-label="Show the folders" title="Show the Folders" aria-expanded="false"><i class="ic" data-ic="chevron"></i></button>
+  </section>
+  <div id="browse">
+    <aside class="wside" id="side" aria-label="Places">
+      <div class="wtop" data-tauri-drag-region></div>
+      <nav class="scroll" aria-label="Places"></nav>
+      <div class="edge" role="separator" aria-orientation="vertical" aria-label="Width of the side" aria-valuemin="150" aria-valuemax="320" aria-valuenow="160" tabindex="0"></div>
+    </aside>
+    <main>
+      <header class="wbar" data-tauri-drag-region>
+        <div class="pill nav" role="group" aria-label="Back and forward">
+          <button type="button" id="back" aria-label="Back" title="Back"><i class="ic" data-ic="left"></i></button>
+          <hr aria-hidden="true">
+          <button type="button" id="forward" aria-label="Forward" title="Forward"><i class="ic" data-ic="right"></i></button>
+        </div>
+        <div class="pill views" id="views" role="radiogroup" aria-label="View">
+          <button type="button" role="radio" data-view="icons" aria-label="Icons" title="Icons"><i class="ic" data-ic="grid"></i></button>
+          <hr aria-hidden="true">
+          <button type="button" role="radio" data-view="list" aria-label="List" title="List"><i class="ic" data-ic="list"></i></button>
+          <hr aria-hidden="true">
+          <button type="button" role="radio" data-view="columns" aria-label="Columns" title="Columns" data-line="columns"></button>
+        </div>
+        <span class="gap" data-tauri-drag-region></span>
+        <div class="pill" id="place"><button type="button" id="here" aria-haspopup="menu" aria-expanded="false"><span class="sign"></span><span class="cut"></span></button></div>
+        <span id="wait" class="wait" role="status" aria-label="Loading" hidden></span>
+        <span class="gap" data-tauri-drag-region></span>
+        <div class="pill find open" id="find" role="search">
+          <button type="button" id="look" tabindex="-1" aria-label="Search" title="Search"><i class="ic" data-ic="search"></i></button>
+          <input id="q" type="text" placeholder="Search" aria-label="Search this folder" autocomplete="off" spellcheck="false" maxlength="120">
+          <button type="button" id="clear" aria-label="Clear search" hidden><i class="ic" data-ic="clear"></i></button>
+        </div>
+      </header>
+      <div class="stage">
+        <div id="content"></div>
+        <div id="nothing" role="status" hidden><b></b><span></span><button type="button" class="btn">Try Again</button></div>
+        <p id="say" role="alert" hidden></p>
+      </div>
+    </main>
+  </div>
+  <p id="trouble" role="alert" hidden></p>
+  <div id="kinds" hidden><span class="label" id="type-label">Format:</span><button type="button" id="type" class="popb" aria-labelledby="type-label type" aria-haspopup="menu" aria-expanded="false"><span class="cut"></span></button></div>
+  <button type="button" id="extra" hidden>More options in the Windows window</button>
+  <footer id="ends">
+    <button type="button" class="btn" id="new" hidden>New Folder</button>
+    <span class="gap" data-tauri-drag-region></span>
+    <button type="button" class="btn" id="windows" aria-label="Use the Windows window" title="Use the Windows Window">&hellip;</button>
+    <button type="button" class="btn" id="cancel">Cancel</button>
+    <button type="button" class="btn main" id="ok" disabled></button>
+  </footer>
+  <div id="goto" role="dialog" aria-label="Go to the folder" hidden>
+    <form><label for="path">Go to the folder:</label><input id="path" class="field" type="text" autocomplete="off" spellcheck="false" maxlength="32000"><p role="alert"></p>
+      <div><button type="button" class="btn" id="goto-no">Cancel</button><button type="submit" class="btn main">Go</button></div></form>
+  </div>
+</div>
+<script type="module" src="chooser.js"></script>
+</body>
+</html>

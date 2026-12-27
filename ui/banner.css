@@ -1,0 +1,9 @@
+/* One card that comes in from the right edge of the screen: see DESIGN.md. The card itself is in panel/notes.css. */
+.sheet.banner { border-radius: 20px; overflow: visible; touch-action: none; transition: opacity 110ms linear, transform 250ms var(--ease); }
+.sheet.banner.away { opacity: 0; transform: translateX(calc(100% + 34px)); }
+.sheet.banner.held { transition: none; }
+.banner .notes .list { margin: 0; }
+.banner .list .card .body { -webkit-line-clamp: 3; }
+/* More came in with it: the edge of the next card, under the glass, as in a stack of the list. */
+.sheet.banner.more::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -8px; height: 40px; z-index: -2; border-radius: 20px; background: var(--edge); box-shadow: inset 0 -.5px 0 .5px color-mix(in srgb, var(--sheen) 45%, transparent), var(--shadow-s); }
+.sheet.banner.more.no-glass::after { background: var(--ground-2); }

@@ -1,0 +1,97 @@
+/* Reminders and Notes. The blue and the papers are the only colours of their own; everything else is of kit.css. */
+
+/* ---------- Reminders ---------- */
+.w[data-kind="reminders"] { --r-ring: #8e8e93; --r-blue: #5ea0ff; --r-disc: #3478f6; --r-tick: #3478f6; --r-on: #fff; --r-sign: #fff; }
+.w[data-kind="reminders"]:where([data-theme="light"] *) { --r-ring: #949499; --r-blue: #2c6ae0; }
+.w[data-kind="reminders"].mono { --r-ring: var(--w-ink); --r-blue: var(--w-ink); --r-disc: var(--w-fill); --r-tick: var(--w-ink); --r-on: #1c1c1e; --r-sign: var(--w-ink); }
+.w[data-kind="reminders"] .r-all { display: flex; flex-direction: column; height: 100%; }
+.w[data-kind="reminders"] { padding: 18px; }
+.w[data-kind="reminders"] header { flex: none; display: grid; align-items: center; }
+.w[data-kind="reminders"] .r-sign { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 50%; background: var(--r-disc); color: var(--r-sign); }
+.w[data-kind="reminders"] .r-sign svg { width: 19px; height: 19px; }
+.w[data-kind="reminders"] .r-count { font: 700 30px/30px var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.w[data-kind="reminders"] .r-name { min-width: 0; overflow: hidden; font: 600 15px/20px var(--font); color: var(--r-blue); text-overflow: ellipsis; white-space: nowrap; }
+/* The Mac shows no plus. Ours is there under the pointer and for the keyboard, or when nothing hovers (touch). */
+.w[data-kind="reminders"] .r-add { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--w-fill); }
+.w[data-kind="reminders"] .r-add .ic { font-size: 11px; }
+@media (hover: hover) { .w[data-kind="reminders"]:not(:hover) .r-add:not(:focus-visible, [aria-expanded="true"]) { opacity: 0; } }
+
+.w[data-kind="reminders"] .r-list { position: relative; flex: 0 1 auto; min-height: 0; margin: 0; padding: 0; list-style: none; }
+.w[data-kind="reminders"] .r-row { --h: 38px; position: relative; display: flex; align-items: center; gap: 9px; min-height: var(--h); margin-left: -1px; }
+.w[data-kind="reminders"] .r-row.gone { position: absolute; left: 0; right: 0; transform-origin: top; pointer-events: none; }
+.w[data-kind="reminders"] .r-box { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; }
+.w[data-kind="reminders"] .r-box span { display: grid; place-items: center; width: 21.5px; height: 21.5px; border-radius: 50%; border: 1.75px solid var(--r-ring); }
+.w[data-kind="reminders"] .r-box .ic { font-size: 11px; color: var(--r-on); opacity: 0; }
+.w[data-kind="reminders"] .r-box:hover span { background: var(--w-fill); }
+.w[data-kind="reminders"] .r-box[aria-checked="true"] span { background: var(--r-tick); border-color: var(--r-tick); }
+.w[data-kind="reminders"] .r-box[aria-checked="true"] .ic { opacity: 1; }
+.w[data-kind="reminders"] :is(.r-box, .r-add):focus-visible { outline-width: 2px; outline-offset: -1px; }
+.w[data-kind="reminders"] .r-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; text-align: start; }
+.w[data-kind="reminders"] .done .r-text { color: var(--w-ink-2); }
+.w[data-kind="reminders"] .r-none { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; color: var(--w-ink-2); font-weight: 400; }
+
+.w[data-kind="reminders"] .r-line { flex: none; display: flex; align-items: center; gap: 9px; height: 28px; margin-left: -1px; }
+.w[data-kind="reminders"] .r-plus { flex: none; display: grid; place-items: center; width: 24px; height: 24px; color: var(--r-blue); }
+.w[data-kind="reminders"] .r-plus .ic { font-size: 13px; }
+.w[data-kind="reminders"] .r-field { flex: 1; min-width: 0; height: 22px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--w-ink); font: inherit; user-select: text; }
+.w[data-kind="reminders"] .r-field::placeholder { color: var(--w-ink-2); opacity: 1; }
+.w[data-kind="reminders"] .r-field:focus { background: var(--w-fill); outline: none; }
+
+/* small: the head, then four rows of 28 with smaller circles */
+.w[data-kind="reminders"][data-size="s"] { padding: 13px 14px 11px 18px; }
+.w[data-kind="reminders"][data-size="s"] header { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 5px; height: 22px; margin-bottom: 4px; }
+.w[data-kind="reminders"][data-size="s"] .r-count { font-size: 22px; line-height: 22px; margin-right: 4px; }
+.w[data-kind="reminders"][data-size="s"] .r-row { --h: 28px; gap: 5px; margin-left: -3px; }
+.w[data-kind="reminders"][data-size="s"] .r-box span { width: 18px; height: 18px; }
+.w[data-kind="reminders"][data-size="s"] .r-none { display: block; margin-top: 2px; font-size: 12px; }
+/* medium: the head on the left, rows of 38 on the right */
+.w[data-kind="reminders"][data-size="m"] .r-all { display: grid; grid-template: 128px / 92px minmax(0, 1fr); gap: 12px; }
+.w[data-kind="reminders"][data-size="m"] .r-none { position: absolute; inset: 0; pointer-events: none; }
+.w[data-kind="reminders"][data-size="m"] header { grid-template: 33px 1fr 30px 20px / 33px minmax(0, 1fr); column-gap: 8px; margin-bottom: 1px; }
+.w[data-kind="reminders"][data-size="m"] .r-add { justify-self: end; }
+.w[data-kind="reminders"][data-size="m"] .r-count { grid-area: 3 / 1 / 4 / 3; margin-bottom: 1px; }
+.w[data-kind="reminders"][data-size="m"] .r-name { grid-area: 4 / 1 / 5 / 3; }
+.w[data-kind="reminders"][data-size="m"] .r-main { display: flex; flex-direction: column; min-width: 0; height: 152px; margin-top: -13px; }
+.w[data-kind="reminders"][data-size="m"] .r-line { height: 38px; }
+/* large: rows of 34, two lines of text, the field always at the foot */
+.w[data-kind="reminders"][data-size="l"] { padding-bottom: 12px; }
+.w[data-kind="reminders"][data-size="l"] header { grid-template: 30px 20px / minmax(0, 1fr) 33px; align-items: start; padding-bottom: 9px; border-bottom: 1px solid var(--w-line); }
+.w[data-kind="reminders"][data-size="l"] .r-name { grid-area: 2 / 1; }
+.w[data-kind="reminders"][data-size="l"] .r-sign { grid-area: 1 / 2 / 3; }
+.w[data-kind="reminders"][data-size="l"] .r-list { --ink: var(--w-ink); flex: 1; overflow: hidden auto; margin: 4px -10px 0 -6px; padding: 0 10px 0 6px; }
+.w[data-kind="reminders"][data-size="l"] .r-row { --h: 34px; padding: 1px 0; }
+.w[data-kind="reminders"][data-size="l"] .r-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+.w[data-kind="reminders"][data-size="l"] .r-line { margin-top: 6px; height: 28px; }
+
+/* ---------- Notes: dark ink on every paper, 7:1 or more ---------- */
+.w[data-kind="notes"] { --n-paper: #ffe689; --n-ink: #1d1d1f; --n-ink-2: rgb(29 29 31 / .8); }
+.w[data-kind="notes"]:not(.mono) { --plate: var(--n-paper); }
+.w[data-kind="notes"]:has([data-colour="blue"]) { --n-paper: #c2e0ff; }
+.w[data-kind="notes"]:has([data-colour="green"]) { --n-paper: #c8edb9; }
+.w[data-kind="notes"]:has([data-colour="pink"]) { --n-paper: #ffd0dc; }
+.w[data-kind="notes"]:has([data-colour="purple"]) { --n-paper: #e2d3ff; }
+.w[data-kind="notes"]:has([data-colour="grey"]) { --n-paper: #e4e4e8; }
+.w[data-kind="notes"]:is([data-theme="dark"] *) { --n-paper: #e9c659; }
+.w[data-kind="notes"]:is([data-theme="dark"] *):has([data-colour="blue"]) { --n-paper: #93c1ea; }
+.w[data-kind="notes"]:is([data-theme="dark"] *):has([data-colour="green"]) { --n-paper: #a2cf8e; }
+.w[data-kind="notes"]:is([data-theme="dark"] *):has([data-colour="pink"]) { --n-paper: #eba9bb; }
+.w[data-kind="notes"]:is([data-theme="dark"] *):has([data-colour="purple"]) { --n-paper: #c4adea; }
+.w[data-kind="notes"]:is([data-theme="dark"] *):has([data-colour="grey"]) { --n-paper: #b9b9bf; }
+/* The strip along the top is a little darker, like the glued edge of a pad: there the card is held. */
+.w[data-kind="notes"] .n-paper { position: absolute; inset: 0; padding: 16px; border-radius: inherit; color: var(--n-ink); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .1);
+  background: linear-gradient(rgb(0 0 0 / .07), rgb(0 0 0 / .02) 14px, transparent 20px), linear-gradient(170deg, rgb(255 255 255 / .22), transparent 55%, rgb(0 0 0 / .05)), var(--n-paper); }
+.w[data-kind="notes"].mono .n-paper { --n-ink: var(--w-ink); --n-ink-2: var(--w-ink-2); background: none; box-shadow: none; }
+/* Whole lines only: what is left of the height belongs to the strip below. */
+.w[data-kind="notes"] .n-text { --ink: var(--n-ink); display: block; width: 100%; height: round(down, 100%, 1lh); margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: 500 13px/16px var(--font); letter-spacing: inherit; text-align: start; unicode-bidi: plaintext; overflow: hidden auto; overflow-wrap: anywhere; resize: none; outline: none; cursor: text; user-select: text; }
+.w[data-kind="notes"] [data-large] .n-text { font-size: 17px; line-height: 22px; }
+.w[data-kind="notes"] .n-text::placeholder { color: var(--n-ink-2); opacity: 1; }
+.w[data-kind="notes"] .n-bad { position: absolute; left: 16px; right: 16px; bottom: 1px; display: flex; align-items: center; gap: 4px; margin: 0; font: 600 11px/14px var(--font); }
+.w[data-kind="notes"] .n-bad .ic { font-size: 11px; }
+
+@media (forced-colors: active) {
+  .w[data-kind="notes"] .n-paper { background: Canvas; }
+  .w[data-kind="notes"] .n-text:focus-visible, .w[data-kind="reminders"] .r-field:focus-visible { outline: 2px solid Highlight; }
+  .w[data-kind="reminders"] .r-sign { border: 1px solid CanvasText; color: CanvasText; }
+  .w[data-kind="reminders"] .r-box[aria-checked="true"] span { background: Highlight; border-color: Highlight; forced-color-adjust: none; }
+  .w[data-kind="reminders"] .r-box .ic { color: HighlightText; }
+}

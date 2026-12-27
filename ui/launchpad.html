@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-skin="glass">
+<head>
+<meta charset="utf-8">
+<title>Apps</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="launchpad.css">
+</head>
+<body>
+<canvas id="wall" aria-hidden="true"></canvas>
+<main id="main">
+  <label class="find"><i class="ic" data-ic="search"></i><input class="field" id="q" type="text" role="searchbox" aria-label="Search applications" placeholder="Search" aria-controls="track" autocomplete="off" spellcheck="false" autofocus></label>
+  <div class="note"><p id="note" role="status"></p><button class="btn" id="undo" hidden>Undo</button></div>
+  <div class="stage" id="stage"><div class="track" id="track" role="group" aria-label="Apps"></div></div>
+  <nav class="dots" id="dots" aria-label="Pages"></nav>
+</main>
+<section class="folder" id="folder" role="dialog" aria-label="Folder" tabindex="-1" hidden>
+  <input id="name" type="text" maxlength="60" aria-label="Folder name" autocomplete="off" spellcheck="false">
+  <div class="scroll" id="inside" tabindex="-1"><div class="shelf" id="shelf" role="group" aria-label="Apps in this folder"></div></div>
+</section>
+<div class="menu rows" id="menu" role="menu" hidden></div>
+<script type="module" src="launchpad.js"></script>
+</body>
+</html>

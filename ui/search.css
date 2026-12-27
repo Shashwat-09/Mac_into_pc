@@ -1,0 +1,100 @@
+/* Two pieces of glass: the capsule with the field, and 10 under it the results. What the parts look like is in kit.css.
+   Measured from the left of a piece: signs begin at 25, all names at 79. */
+:root { --cap: 87px; --row: 62px; --shot: 36px; --app: 44.7px; --paper: 39.6px; }   /* the last three: search.js sets them to whole pixels of the screen */
+/* The chosen row and the capsules are a faint grey: lighter on dark glass, darker on light glass. */
+:root[data-theme="dark"] { --chosen: rgb(255 255 255 / .14); --soft: rgb(255 255 255 / .1); --soft-hover: rgb(255 255 255 / .18); }
+:root[data-theme="light"] { --chosen: rgb(0 0 0 / .13); --soft: rgb(0 0 0 / .07); --soft-hover: rgb(0 0 0 / .13); }
+.sheet.pop { left: calc(50% - 260px); right: auto; width: 520px; overflow: visible; transform-origin: 50% 0; }
+.sheet.pop > main { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 0; }
+main > * { flex: none; }
+
+/* ---------- the capsule: dark in every theme, black at the top that lets more and more through.
+   Over pale glass (light theme) it stays darker, for the white words on it. ---------- */
+#ask { --ink: #fff; --ink-2: rgb(255 255 255 / .74); --disc: rgb(255 255 255 / .13); --disc-hover: rgb(255 255 255 / .22); --stroke: rgb(255 255 255 / .12);
+  display: flex; align-items: center; height: var(--cap); padding: 0 21px 0 32px; border-radius: calc(var(--cap) / 2); color: var(--ink); color-scheme: dark;
+  background: linear-gradient(#000 2%, #0000); }
+.sheet.loose.no-glass #ask { background: #1c1c1e; }
+#sign { flex: none; width: 26px; margin-right: 15px; font-size: 24px; text-align: center; color: var(--ink-2); }
+/* The caret shows the focus here: the field is the capsule itself. */
+#ask input { flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; outline: none; background: none; font: 400 20px/26px var(--font-display); letter-spacing: -.005em; color: var(--ink); caret-color: #fff; user-select: text; }
+#ask input::placeholder { color: var(--ink-2); opacity: 1; }
+#ask input::selection { background: var(--lit); color: var(--on-lit); }
+/* With words in it, or a kind of its own, the sign goes and the words begin at 37. */
+#ask:has(#q:not(:placeholder-shown), #only:not([hidden])) { padding-left: 37px; }
+#ask:has(#q:not(:placeholder-shown), #only:not([hidden])) #sign { display: none; }
+
+.kinds { display: flex; gap: 8px; }
+.kinds .round { width: 44px; height: 44px; background: var(--disc); color: var(--ink); box-shadow: inset 0 0 0 .5px var(--stroke); }
+.kinds button.round:hover { background: var(--disc-hover); }
+.kinds .round .ic { font-size: 20px; }
+.only { flex: none; display: flex; align-items: center; gap: 7px; height: 32px; margin: 0 10px 0 -12px; padding: 0 4px 0 12px; border-radius: 16px; background: var(--disc); font: 500 15px/20px var(--font); }
+.only > .ic { font-size: 15px; }
+.only button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 12px; }
+.only button .ic { font-size: 10px; }
+.only button:hover { background: var(--disc-hover); }
+
+/* ---------- the results ---------- */
+#found { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; max-height: 409px; border-radius: 28px; }
+#found > * { flex: none; }
+#caps { display: flex; gap: 9px; padding: 18px 20px 5px; margin-bottom: -3px; overflow-x: auto; scrollbar-width: none; }
+#caps button { flex: none; height: 28px; padding: 0 11px; border-radius: 14px; background: var(--soft); font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color var(--t); }
+#caps button:hover { background: var(--soft-hover); }
+#caps button[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
+#caps:has(:nth-child(6)) button { flex-grow: 1; padding: 0 9px; }     /* many of them fill the line */
+
+/* A list that is cut by the lower edge of the glass goes on behind it. */
+#rows { position: relative; flex: 0 1 auto; display: flex; min-height: 0; overflow: hidden; border-radius: 28px; }
+#caps:not([hidden]) + #rows { border-radius: 0 0 28px 28px; }
+#list { flex: 1; min-width: 0; padding: 12px; }
+/* What is scrolled up fades out under the capsules. */
+#caps:not([hidden]) + #rows #list { -webkit-mask-image: linear-gradient(#0000, #000 12px); mask-image: linear-gradient(#0000, #000 12px); }
+.hit { display: flex; align-items: center; gap: 18px; height: var(--row); padding: 0 12px 0 13px; border-radius: 16px; }
+.hit + .hit { margin-top: 1px; }
+.hit.hot { background: var(--chosen); }
+/* A picture of an icon is wider than the tile in it (light and shadow lie around that): --wide. It takes the room of the tile, 36. */
+.pic { --side: 36px; --wide: var(--side); flex: none; width: var(--wide); height: var(--wide); margin: calc((var(--side) - var(--wide)) / 2); object-fit: contain; }
+.pic.tiled { --wide: var(--app); }
+.pic.paper { --wide: var(--paper); }
+.pic.chip { width: var(--side); height: var(--side); margin: 0; border-radius: 9px; }
+.pic.chip .ic { font-size: 21px; }
+/* A picture or film shows itself, with the icon of its kind at the corner. */
+.maybe { display: contents; }
+.shot { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; }
+.shot > img:first-child { max-width: 36px; max-height: 32px; border-radius: 4px; box-shadow: 0 0 0 .5px rgb(0 0 0 / .2), 0 1px 3px rgb(0 0 0 / .3); }
+.shot > .kind { position: absolute; right: -3px; bottom: -1px; width: 16px; height: 16px; object-fit: contain; }
+.hit > .words { flex: 1; grid-template-columns: minmax(0, 1fr); gap: 1px; }
+.name { font-size: 16px; line-height: 20px; font-weight: 500; letter-spacing: -.005em; unicode-bidi: isolate; }
+/* A long file name keeps its end: the last letters and the kind of file say more than the middle. */
+.name.mid { display: flex; }
+.name.mid > span { white-space: pre; }
+.name.mid > :last-child { flex: none; }
+#list .words > .sub { font-size: 14px; line-height: 17px; color: var(--ink-2); }
+.disk .sub { display: flex; }
+.facts { flex: 0 1000 auto; min-width: 3em; }
+.place { flex: 0 1 auto; white-space: pre; }
+#list .words > .sub > span { font: inherit; color: inherit; }
+.sub .ic { margin: 0 3px 0 1px; font-size: 14px; vertical-align: -2px; }
+#list .hot .words > .sub { color: color-mix(in srgb, var(--ink-2) 45%, var(--ink)); }   /* the chosen row is a lighter ground */
+.act { flex: none; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+.act .ic { font-size: 13px; }
+.run .ic { margin-right: 8px; font-size: 16px; color: transparent; -webkit-text-stroke: 1.3px var(--ink); }   /* only its line, as on the Mac */
+.hit:not(.hot) .act { visibility: hidden; }
+
+/* What else can be done with the chosen file: there as soon as the pointer or the Tab key is. */
+#do { position: absolute; right: 24px; top: 0; display: flex; align-items: center; gap: 6px; height: var(--row); opacity: 0; pointer-events: none; transition: opacity 110ms linear; }
+#do .round { background: var(--soft); }
+#do button.round:hover { background: var(--soft-hover); }
+#rows:hover #do, #do:focus-within { opacity: 1; }
+#rows:hover #do .round, #do:focus-within .round { pointer-events: auto; }   /* beside them a click is for the row */
+#rows:is(:hover, :has(#do:focus-within)) .hit.hot.disk { padding-right: 86px; }
+
+/* ---------- the answer: a sum, money, a time, the weather ---------- */
+.hit.big { height: auto; min-height: 84px; padding-block: 10px; }
+.big .pic { --side: 44px; }
+.big .pic.chip { margin: 0 -4px; border-radius: 11px; }
+.big .pic.chip .ic { font-size: 26px; }
+.big .name { font: 600 28px/34px var(--font-display); letter-spacing: -.018em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.big .name.long { font-size: 18px; line-height: 23px; letter-spacing: -.01em; }
+
+.none { padding: 0 24px; font-size: 15px; font-weight: 500; line-height: 80px; text-align: center; }
+#oops { margin: 12px; }

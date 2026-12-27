@@ -1,0 +1,147 @@
+/* The shared parts of the Mac look. Every screen is built from these; a screen's own css only places them. Sizes: DESIGN.md. */
+
+/* ---------- sheet: glass. One piece, or .loose: every .cell in it is a piece of its own and nothing is between them. ---------- */
+.sheet { position: relative; isolation: isolate; border-radius: var(--r-sheet); box-shadow: var(--shadow); }
+.sheet.menu { border-radius: var(--r-menu); }
+.sheet > .glass { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; border-radius: inherit; pointer-events: none; }
+.sheet.no-glass > .glass { display: none; }
+.sheet.no-glass { background: var(--ground); box-shadow: var(--shadow), inset 0 0 0 1px var(--stroke); }
+.sheet.loose { border-radius: 0; background: none; box-shadow: none; }
+.cell { border-radius: 26px; }
+.sheet.loose .cell { box-shadow: var(--shadow-s); }
+.sheet.loose.no-glass .cell { background: var(--ground); box-shadow: var(--shadow-s), inset 0 0 0 1px var(--stroke); }
+/* Popups hide by fading, so that the next opening never shows the last picture. */
+.sheet { transition: opacity 110ms linear, transform 200ms var(--ease); }
+.sheet.away { opacity: 0; transform: translateY(-4px) scale(.985); }
+.sheet.menu.away { transform: none; }
+.sheet.away * { pointer-events: none; }
+
+/* ---------- words ---------- */
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.quiet { color: var(--ink-2); }
+.cap { font-size: 11px; line-height: 14px; color: var(--ink-2); }
+.head { font: 600 13px/16px var(--font); }
+.title { font: 700 17px/22px var(--font-display); letter-spacing: -.015em; }
+.num { font-variant-numeric: tabular-nums; }
+.words { display: grid; min-width: 0; line-height: 16px; }
+.words b { font-weight: 600; }
+.words .cut:last-child:not(b) { font-size: 11px; line-height: 14px; color: var(--ink-2); }
+
+/* ---------- tabs: the views of one sheet ---------- */
+.tabs { display: flex; gap: 14px; align-items: baseline; }
+.tab { font: 600 13px/28px var(--font-display); color: var(--ink-2); border-radius: 6px; transition: color var(--t); }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); font-size: 15px; font-weight: 700; }
+
+/* ---------- group: things that belong together, on a sheet or in a window ---------- */
+.group { background: var(--fill); border-radius: var(--r-group); box-shadow: inset 0 0 0 .5px var(--stroke); }
+
+/* ---------- round button. On = a white disc with the accent on it, as in Control Center. ---------- */
+.round { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--fill-hover); color: var(--ink); transition: background-color var(--t), color var(--t), transform 90ms; }
+.round .ic { font-size: 17px; }
+.round.s { width: 28px; height: 28px; }
+.round.s .ic { font-size: 13px; }
+button.round:hover, button:hover > .round { background: var(--fill-press); }
+button.round:active, button:active > .round { transform: scale(.94); }
+[aria-checked="true"] > .round, .round[aria-checked="true"], .round.on { background: #fff !important; color: var(--lit); }
+:root[data-theme="light"] :is([aria-checked="true"] > .round, .round[aria-checked="true"], .round.on) { background: var(--lit) !important; color: #fff; }
+:disabled > .round, .round:disabled { opacity: .5; }
+.bare { background: none; box-shadow: none; }
+
+/* a round button with its name below */
+.dial { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; border-radius: 12px; font-size: 11px; line-height: 14px; color: var(--ink-2); text-align: center; }
+.dial[aria-checked="true"] { color: var(--ink); font-weight: 600; }
+
+/* ---------- tile: a capsule with a disc, a name and what it is connected to ---------- */
+.tile { display: flex; align-items: center; gap: 8px; min-width: 0; height: 62px; padding: 0 12px 0 13px; border-radius: 31px; text-align: left; }
+.tile .words b { font-size: 12px; line-height: 15px; }
+
+/* ---------- slider: a thin line, filled in white to the value, a glyph at each end. The whole height takes the mouse. ---------- */
+.slider { position: relative; height: 24px; touch-action: none; --p: 0%; display: flex; align-items: center; gap: 8px; }
+.slider .line { position: relative; flex: 1; height: 4px; border-radius: 2px; background: var(--track); }
+.slider .line::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); border-radius: inherit; background: var(--ink); }
+.slider .line::after { content: ""; position: absolute; left: var(--p); top: 50%; width: 20px; height: 14px; margin: -7px 0 0 -10px; border-radius: 7px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .35); opacity: 0; transition: opacity var(--t); }
+.slider:is(:hover, :focus-visible, .held) .line::after { opacity: 1; }
+.slider.off .line::before { opacity: .45; }
+.slider .ic { flex: none; font-size: 14px; }
+
+/* ---------- switch: a wide knob in a capsule ---------- */
+.switch { flex: none; position: relative; width: 40px; height: 20px; border-radius: 10px; background: var(--track); box-shadow: inset 0 0 0 .5px var(--stroke); transition: background-color var(--t); }
+.switch::after { content: ""; position: absolute; left: 2px; top: 2px; width: 24px; height: 16px; border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform var(--t) var(--ease); }
+.switch[aria-checked="true"] { background: var(--tint); }
+.switch[aria-checked="true"]::after { transform: translateX(12px); }
+
+/* ---------- segmented: one of a few ---------- */
+.seg { display: flex; padding: 2px; border-radius: 14px; background: var(--fill); }
+.seg button { flex: 1; height: 24px; padding: 0 12px; border-radius: 12px; font-weight: 500; color: var(--ink-2); white-space: nowrap; transition: background-color var(--t), color var(--t); }
+.seg button:hover { color: var(--ink); }
+.seg button:is([aria-checked="true"], [aria-pressed="true"]) { background: var(--raised); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .16); }
+
+/* ---------- rows: menus and lists. In a menu the row under the pointer is filled with the accent, as on the Mac. ---------- */
+.rows { display: flex; flex-direction: column; }
+.row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 24px; padding: 0 9px; border-radius: var(--r-item); text-align: left; }
+.row > .ic:first-child, .row > img:first-child { flex: none; width: 18px; text-align: center; font-size: 14px; }
+.row > img:first-child { height: 18px; object-fit: contain; }
+.row > .end { margin-left: auto; flex: none; color: var(--ink-2); }
+:is(button, a).row:hover, .row.hot { background: var(--fill-hover); }
+/* Keys and hints on glass over a busy picture: a little stronger than elsewhere. */
+.menu .row > .end { color: color-mix(in srgb, var(--ink-2) 55%, var(--ink)); }
+.menu :is(button, a).row:is(:hover, :focus-visible, .hot):not(:disabled, [aria-disabled="true"]) { background: var(--lit); color: var(--on-lit); outline: 0; }
+.menu .row:is(:hover, :focus-visible, .hot) > .end { color: inherit; }
+.menu .row:is(:disabled, [aria-disabled="true"]), .menu .row:is(:disabled, [aria-disabled="true"]) > .end { color: var(--ink-off); }
+.menu .row { font-weight: 450; }
+.rule { height: 1px; margin: 4px 10px; background: var(--stroke); flex: none; }
+
+/* ---------- button ---------- */
+.btn { height: 28px; padding: 0 14px; border-radius: 14px; background: var(--fill-hover); font-weight: 500; white-space: nowrap; transition: background-color var(--t); }
+.btn:hover { background: var(--fill-press); }
+.btn:active { filter: brightness(.92); }
+.btn.main { background: var(--lit); color: var(--on-lit); }
+.btn.danger { background: var(--danger); color: var(--on-danger); }
+
+/* ---------- text field ---------- */
+.field { height: 28px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--fill); box-shadow: inset 0 0 0 .5px var(--stroke); color: var(--ink); user-select: text; }
+.field::placeholder { color: var(--ink-2); opacity: 1; }
+.field:focus { outline: 3px solid rgb(var(--tint-rgb) / .6); outline-offset: 0; }
+
+/* ---------- the small coloured square with a white glyph: System Settings, search hits, menu heads. style="--c: var(--blue)" ----------
+   White on it has to reach 3:1, also at the upper edge: these three are a little deeper here than elsewhere, in both themes. */
+.chip { --grey: #8b8b90; --green: #00a13c; --cyan: #0099bd; flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5.5px; color: #fff; background: linear-gradient(color-mix(in oklab, var(--c, var(--grey)) 93%, white), var(--c, var(--grey))); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .18), 0 .5px 1px rgb(0 0 0 / .18); }
+.chip .ic { font-size: 13px; }
+
+/* ---------- red, yellow, green: our own windows. Buttons with aria-label; the signs show when the pointer is over the three. ---------- */
+.lights { display: flex; gap: 9px; }
+.lights button { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; position: relative; background: linear-gradient(color-mix(in oklab, var(--c) 97%, black), color-mix(in oklab, var(--c) var(--drop, 72%), white)); box-shadow: inset 0 0 0 .75px color-mix(in oklab, var(--c) 74%, black), inset 0 1.5px 1px -1px rgb(255 255 255 / .35); }
+.lights button::before { content: ""; position: absolute; inset: -4px; }
+.lights .ic { font-size: 9px; color: rgb(0 0 0 / .62); opacity: 0; }
+.lights:hover .ic, .lights button:focus-visible .ic { opacity: 1; }
+
+/* ---------- ring: a share of a whole. Set --v (0 to 100). ---------- */
+.ring { --v: 0; position: relative; display: grid; place-items: center; width: 40px; height: 40px; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--ink) calc(var(--v) * 1%), var(--track) 0); -webkit-mask: radial-gradient(circle, #0000 16.4px, #000 17px); mask: radial-gradient(circle, #0000 16.4px, #000 17px); }
+
+/* one plain sentence under the thing that did not work */
+.oops { position: relative; margin: 0; padding: 7px 12px 7px 34px; border-radius: 12px; background: var(--fill-hover); font-size: 12px; line-height: 16px; color: var(--ink); overflow-wrap: anywhere; user-select: text; }
+.oops:not(:empty)::before { content: "!" / ""; position: absolute; left: 10px; top: 7px; width: 16px; height: 16px; border-radius: 50%; background: var(--danger); color: var(--on-danger); font: 700 11px/16px var(--font); text-align: center; }
+.none { margin: 0; padding: 14px 10px; color: var(--ink-2); }
+
+/* Long lists scroll without a bar until the pointer is over them. */
+.scroll { overflow-y: auto; overscroll-behavior: contain; }
+
+/* ---------- Windows' contrast themes: the browser takes every background away, so what only a fill said is painted again in the theme's own colours ---------- */
+@media (forced-colors: active) {
+  :is(.sheet, .cell, .menu, .part, .round, .switch, .seg, .btn, .chip, .field) { border: 1px solid ButtonBorder; }
+  .sheet.loose { border: 0; background: none; }
+  .slider .line, .slider .line::before, .slider .line::after, .slider.fill, .layer, .switch, .switch::after, .marks .marks i, .dots i, .ring::before,
+  .round:is(.on, [aria-checked="true"]), [aria-checked="true"] > .round, html[data-theme] .piece[aria-checked="true"], .seg button:is([aria-checked="true"], [aria-pressed="true"]), [role="tab"][aria-selected="true"], .row:is(:hover, :focus-visible) { forced-color-adjust: none; }
+  .slider .line, .slider.fill, .switch { background: Canvas !important; box-shadow: 0 0 0 1px CanvasText !important; }
+  .layer { color: CanvasText; }
+  .slider .line::before, .layer.full, .switch[aria-checked="true"], .round:is(.on, [aria-checked="true"]), [aria-checked="true"] > .round, html[data-theme] .piece[aria-checked="true"], .seg button:is([aria-checked="true"], [aria-pressed="true"]), [role="tab"][aria-selected="true"], .row:is(:hover, :focus-visible) { background: Highlight !important; color: HighlightText !important; }
+  .slider .line::after, .switch::after { background: CanvasText; }
+  .switch[aria-checked="true"]::after { background: HighlightText; }
+  .marks .marks i, .dots i { background: GrayText !important; opacity: 1 !important; }
+  :is(.marks .marks, .dots) i.lit { background: Highlight !important; }
+  .ring::before { background: conic-gradient(Highlight calc(var(--v) * 1%), GrayText 0); }
+  .tile, .span { border: 1px solid ButtonBorder; }
+  .day.now, .span i { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+}

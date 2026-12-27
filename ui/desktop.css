@@ -1,0 +1,98 @@
+/* The desktop: our icons on the wallpaper. The page is see-through; only the icons, a menu and small sheets lie on it. */
+html, body { overflow: hidden; }
+#icons { position: fixed; inset: 0; outline: none; touch-action: none; }
+
+/* ---------- icons ---------- */
+.d-cell { position: absolute; left: 0; top: 0; width: var(--cell); height: var(--high); display: flex; flex-direction: column; align-items: center; contain: layout style; }
+#icons.glide .d-cell { transition: transform 220ms var(--ease); }
+.d-pic { flex: none; width: calc(var(--icon) + 6px); height: calc(var(--icon) + 6px); padding: 3px; border-radius: 6px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
+.d-pic img { display: block; width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; }
+.d-pic img:not([src]) { visibility: hidden; }
+.d-pic.photo img { width: auto; height: auto; max-width: 90%; max-height: 90%; border-radius: 4px; box-shadow: 0 1px 3px rgb(0 0 0 / .3); }
+.d-pic.page img { border-radius: 1.5px; }
+/* no icon at all: a plain sheet */
+.d-pic.none::before { content: ""; grid-area: 1 / 1; width: 60%; height: 78%; border-radius: 8%; background: linear-gradient(#fff, #ececf0); box-shadow: 0 1px 3px rgb(0 0 0 / .3); }
+.d-pic.none img { display: none; }
+/* White words with a soft shadow that lies a little lower and reaches as far as on the Mac. --halo (0 to 1, desktop/shade.js) makes
+   it as dense as a bright wallpaper needs it for 4.5:1, and no denser: one blur is thin beside thin letters, so there are four of it. */
+.d-name { --s: 0 1.5px 8px rgb(0 0 0 / calc(var(--halo, 1) * 1.1)); margin-top: 4px; width: 100%; text-align: center; font: 450 12px/16px var(--font); letter-spacing: .02em; color: #fff; }
+.d-name span { padding: 0 5px 1px; border-radius: 4px; white-space: pre; -webkit-box-decoration-break: clone; box-decoration-break: clone; text-shadow: 0 1px 2.5px rgb(0 0 0 / .5), var(--s), var(--s), var(--s), var(--s); }
+/* the tags of a file, before its name */
+.d-tag { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 50%; background: var(--tag); vertical-align: -.5px; } .d-tag + .d-tag { margin-left: -9px; box-shadow: -1px 0 0 rgb(255 255 255 / .8); }
+[data-tag] { --tag: #98989d; } [data-tag="red"] { --tag: #f0584b; } [data-tag="orange"] { --tag: #ec9a40; } [data-tag="yellow"] { --tag: #f0ca50; } [data-tag="green"] { --tag: #6bc45f; } [data-tag="blue"] { --tag: #4b98f6; } [data-tag="purple"] { --tag: #b96bd8; }
+.d-cell:is(.dim, .faint) .d-pic { opacity: .5; }
+/* in the hand: it follows the mouse, and what lies under it is what counts */
+.d-cell.carry { z-index: 3; opacity: .8; pointer-events: none; } #icons.glide .d-cell:is(.carry, .still) { transition: none; }
+/* and over the widgets and the tile "N more" */
+#icons:has(> .carry) { z-index: 1; }
+/* where it will stand */
+.d-land { position: absolute; left: 0; top: 0; border-radius: 12px; background: rgb(255 255 255 / .14); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .8), 0 0 0 1px rgb(0 0 0 / .3); pointer-events: none; }
+/* more files than places: this tile leads to the rest */
+#more .d-pic { grid-template: 1fr / repeat(3, auto); gap: 4px; align-content: center; justify-content: center; background: rgb(122 122 128 / .5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .3); }
+#more i { width: 5px; height: 5px; border-radius: 3px; background: #fff; box-shadow: 0 0 2px rgb(0 0 0 / .5); } #more .d-name { display: block; }
+/* Widgets on every place: it lies on one of them, or nobody would know that there are files. */
+#more.over { z-index: 3; border-radius: 12px; background: rgb(28 28 30 / .92); }
+#more:hover .d-pic, #more:active .d-pic { background: rgb(100 100 106 / .66); } #more:focus-visible { outline: none; } #more:focus-visible .d-pic { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px rgb(0 0 0 / .5); }
+.sel .d-pic { background: rgb(0 0 0 / .3); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
+.sel .d-name span { padding-bottom: 0; background: var(--lit); color: var(--on-lit); text-shadow: none; }
+.away .sel .d-name span { background: #dcdcdf; color: #1d1d1f; }
+.drop .d-pic { background: rgb(var(--tint-rgb) / .34); box-shadow: 0 0 0 2.5px rgb(var(--tint-rgb)); }
+.drop .d-name span { background: var(--lit); color: var(--on-lit); text-shadow: none; }
+.edit .d-name { visibility: hidden; }
+.keys .lead.sel .d-pic { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px rgb(0 0 0 / .5); }
+.d-edit { position: absolute; left: 0; top: 0; z-index: 3; min-width: 40px; height: 18px; padding: 1px 5px; border: 0; border-radius: 4px; resize: none; overflow: hidden; text-align: center; font: 450 12px/16px var(--font); letter-spacing: .02em; background: var(--ground-2); color: var(--ink); user-select: text; outline: 3px solid rgb(var(--tint-rgb) / .8); outline-offset: 0; box-shadow: 0 3px 10px rgb(0 0 0 / .3); }
+.d-edit::selection { background: var(--lit); color: var(--on-lit); }
+.d-lasso { position: absolute; left: 0; top: 0; z-index: 2; border: 1px solid rgb(255 255 255 / .75); background: rgb(200 200 206 / .26); box-shadow: 0 0 0 .5px rgb(0 0 0 / .35); pointer-events: none; }
+
+/* ---------- glass: nothing of ours lies behind a menu here, so the blurred copy of the wallpaper is laid into it ---------- */
+.pop-menu, .info, #say { --pane: color-mix(in srgb, var(--ground-2) 70%, transparent); background-color: var(--ground-2); background-image: linear-gradient(var(--pane), var(--pane)), var(--paper, none); background-size: 100vw 100vh; background-attachment: fixed; background-position: center; }
+.pop-menu, .info { box-shadow: 0 0 0 .5px rgb(0 0 0 / .22), inset 0 0 0 .5px var(--sheen), var(--shadow); }
+:root[data-skin="solid"] :is(.pop-menu, .info, #say) { background-image: none; }
+@media (prefers-reduced-transparency: reduce) { :is(.pop-menu, .info, #say) { background-image: none !important; } }
+
+/* ---------- menus, as in the Finder ---------- */
+.pop-menu { position: fixed; z-index: 20; min-width: 200px; max-width: 340px; padding: 5px; overflow: hidden auto; border-radius: var(--r-menu); transition: opacity 110ms linear; }
+.pop-menu:focus { outline: 0; }
+.pop-menu.away { opacity: 0; }
+.pop-menu .row { height: 24px; white-space: nowrap; }
+.pop-menu .row:not(:focus-visible, .hot, :focus):hover { background: none; color: inherit; }
+.pop-menu .row:is(:focus, .hot) { background: var(--lit); color: var(--on-lit); outline: 0; }
+.pop-menu .row:focus > .end { color: inherit; }
+.pop-menu .row > .ic:first-child.tick { width: 12px; font-size: 11px; margin: 0 -2px; }
+/* Only a few rows have a sign, as on the Mac: it stands before the words, and the others do not make room for it. */
+.pop-menu .row > .sg { flex: none; width: auto; margin: 0 -2px 0 0; font-size: 13px; text-align: center; } .pop-menu .row > .sg:empty { display: none; }
+.pop-menu .rule { margin: 5px 9px; background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.tagrow { display: flex; padding: 1px 4px; }
+.tagrow button { position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 12px; }
+.tagrow button::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--tag); }
+.tagrow button:is(:hover, :focus) { outline: 0; } .tagrow button:is(:hover, :focus)::before { box-shadow: 0 0 0 2px var(--ground-2), 0 0 0 3.5px var(--tag); }
+.tagrow [aria-checked="true"]::after { content: ""; position: absolute; left: 8.5px; top: 9px; width: 7px; height: 4px; border: solid #fff; border-width: 0 0 1.6px 1.6px; rotate: -45deg; filter: drop-shadow(0 0 .7px rgb(0 0 0 / .8)); }
+.pop-menu .row > .end { padding-left: 18px; }
+.pop-menu .more { font-size: 9px; }
+
+/* ---------- View Options ---------- */
+.info { position: fixed; z-index: 10; max-height: calc(100vh - var(--top) - var(--bottom) - 32px); display: flex; flex-direction: column; border-radius: var(--r-window); overflow: hidden; }
+.ihead { flex: none; display: grid; grid-template-columns: 24px 1fr 24px; align-items: center; height: 38px; padding: 0 8px; text-align: center; }
+.ihead .x { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 12px; background: var(--fill); }
+.ihead .x:hover { background: var(--fill-hover); } .ihead .x .ic { font-size: 10px; }
+#options { left: calc(50% - 134px); top: calc(var(--top) + 60px); width: 268px; }
+.opts { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 10px; padding: 12px 16px 16px; border-top: 1px solid var(--stroke); }
+.opts label, #sorted { font-weight: 600; } #said { color: var(--ink-2); }
+.opts input { grid-column: 1 / -1; width: 100%; height: 20px; margin: 0 0 8px; accent-color: var(--tint); }
+.opts input:focus-visible { outline: 3px solid rgb(var(--tint-rgb) / .6); outline-offset: 2px; border-radius: 4px; }
+.pick { display: flex; align-items: center; justify-content: space-between; height: 24px; padding: 0 8px; border-radius: 8px; background: var(--fill-hover); font-weight: 500; }
+.pick .ic { font-size: 9px; }
+
+/* ---------- what did not work ---------- */
+#say { position: fixed; z-index: 15; left: 50%; bottom: calc(var(--bottom) + 18px); max-width: min(560px, 90vw); margin: 0; padding: 10px 16px; border-radius: 14px; translate: -50% 0; font-weight: 500; text-align: center; box-shadow: 0 0 0 .5px var(--stroke), var(--shadow); }
+
+/* ---------- Windows' contrast themes ---------- */
+@media (forced-colors: active) {
+  .d-name span { background: Canvas; color: CanvasText; text-shadow: none; }
+  .sel .d-name, .drop .d-name { forced-color-adjust: none; }
+  .sel .d-name span, .away .sel .d-name span, .drop .d-name span { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .sel .d-pic { outline: 2px solid Highlight; } .d-tag, .tagrow button { forced-color-adjust: none; } .tagrow button:focus { outline: 2px solid Highlight; }
+  .pop-menu, .info, #say { background: Canvas; border: 1px solid ButtonBorder; }
+  .pop-menu .row:is(:focus, .hot), .pop-menu .row:is(:focus, .hot) > * { forced-color-adjust: none; background: Highlight; color: HighlightText !important; }
+  .d-lasso { border-color: Highlight; } .d-land { border: 2px dashed Highlight; }
+}

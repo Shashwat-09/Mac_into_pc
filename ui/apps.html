@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apps</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="popup.css">
+<link rel="stylesheet" href="apps.css">
+<link rel="stylesheet" href="spot.css">
+</head>
+<body>
+<div class="sheet pop loose" id="sheet"><main>
+  <header id="ask" class="cell sheeted">
+    <i class="ic" data-ic="apps"></i>
+    <input id="q" type="text" role="combobox" aria-label="Search applications" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="true" aria-controls="list"
+      placeholder="Applications" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
+    <button class="round s" id="more" type="button" aria-label="View options" title="View options" aria-haspopup="menu" aria-expanded="false"><i class="ic" data-ic="more"></i></button>
+  </header>
+  <section id="all" class="cell sheeted" aria-label="Applications">
+    <div id="caps" role="group" aria-label="Kinds of apps"></div>
+    <div id="list" class="scroll" role="listbox" aria-label="Applications" tabindex="-1"></div>
+    <p id="oops" class="oops" role="alert" hidden></p>
+    <div id="menu" class="menu rows" role="menu" tabindex="-1" hidden></div>
+  </section>
+</main></div>
+<div id="say" class="sr" role="status"></div>
+<script type="module" src="apps.js"></script>
+</body>
+</html>

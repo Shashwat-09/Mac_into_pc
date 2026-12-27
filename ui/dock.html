@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mac_into_pc dock</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="kit.css">
+  <link rel="stylesheet" href="dock.css">
+</head>
+<body>
+  <div id="shelf">
+    <div id="plate" aria-hidden="true"></div>
+    <div id="glass" aria-hidden="true">
+      <div class="clip from"><div class="clip to"></div></div>
+      <div class="edge left"><i></i></div><div class="edge middle"><div class="edge stop"><i></i></div></div><div class="edge right"><i></i></div>
+    </div>
+    <div id="items" role="toolbar" aria-label="Dock" aria-orientation="horizontal"></div>
+  </div>
+  <div id="tip" aria-hidden="true"></div>
+  <div id="pop" class="sheet away" tabindex="-1" hidden><div class="body scroll"></div><div class="fly" hidden></div></div>
+  <script type="module" src="dock.js"></script>
+</body>
+</html>

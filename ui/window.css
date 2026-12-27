@@ -1,0 +1,90 @@
+/* Windows of our own as on macOS 27: the frame, the side, the toolbar and the controls that stand in a window. The Finder,
+   System Settings, Quick Look and the small windows share it; a page's own css only places things. <html class="win">.
+   Sizes: DESIGN.md, "Seventh round". */
+:root.win { --side-w: 200px; --bar-h: 54px; --title: #4a4a4c; --hair: rgb(0 0 0 / .09); --sel: rgb(0 0 0 / .1);
+  --pill: linear-gradient(#fefefe, #f8f8f8 40%, #fbfbfb); --pill-edge: 0 0 0 .67px rgb(0 0 0 / .1), 0 .5px 1.5px rgb(0 0 0 / .03), 0 4px 14px rgb(0 0 0 / .035); --pill-on: rgb(0 0 0 / .075);
+  --over: #ffffff; --card: #f7f7f7; --knob-edge: 0 .5px 4px rgb(0 0 0 / .22), 0 0 0 .5px rgb(0 0 0 / .04); --off: #dcdcde; --glyph: var(--tint); --glyph-2: #7a7a7e; }
+:root.win[data-theme="dark"] { --title: #dcdcde; --hair: rgb(255 255 255 / .09); --sel: rgb(255 255 255 / .13);
+  --pill: #3a3a3b; --pill-edge: inset 0 0 0 .5px rgb(255 255 255 / .18), inset 0 1px 0 rgb(255 255 255 / .08), 0 1px 4px rgb(0 0 0 / .18); --pill-on: rgb(255 255 255 / .15);
+  --over: #2f2f31; --card: #2c2c2c; --knob-edge: 0 .5px 3px rgb(0 0 0 / .4); --off: #4b4b4e; --glyph: oklch(from var(--tint) max(l, .68) c h); --glyph-2: #a4a4a8; }
+/* Setting "All glass": the whole window lets the desktop through, not only its side. */
+:root.win { --g-side: color-mix(in srgb, var(--side) 95%, transparent); --g-page: var(--ground); --g-card: var(--card); }
+:root.win[data-clear] { --g-side: color-mix(in srgb, var(--side) 58%, transparent); --g-page: color-mix(in srgb, var(--ground) 68%, transparent); --g-card: color-mix(in srgb, var(--card) 55%, transparent); --ink-2: color-mix(in srgb, var(--ink) 90%, transparent); }
+:root.win[data-skin="solid"], :root.win.away-win:not([data-clear]) { --g-side: color-mix(in srgb, var(--side) 60%, var(--ground)); --g-page: var(--ground); --g-card: var(--card); }
+:root.win.away-win[data-clear] { --g-side: color-mix(in srgb, var(--side) 90%, transparent); --g-page: color-mix(in srgb, var(--ground) 94%, transparent); }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) { :root.win { --g-side: var(--side) !important; --g-page: var(--ground) !important; --g-card: var(--card) !important; } }
+
+/* Windows rounds its windows by 8, the Mac by 16: the sliver between the two takes the colour of the shadow that lies around it. */
+:root.win body { background: rgb(0 0 0 / .16); }
+:root.win[data-clear] body, :root.win[data-full] body { background: none; }
+:root.win[data-clear] { --r-window: 8px; }
+
+/* ---------- frame: round corners of our own, square when the window fills the screen (window.js) ---------- */
+.frame { position: relative; height: 100%; border-radius: var(--r-window); overflow: clip; isolation: isolate; }
+.frame::after { content: ""; position: absolute; inset: 0; z-index: 99; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 .67px rgb(0 0 0 / .1); }
+:root[data-theme="dark"] .frame::after { box-shadow: inset 0 0 0 .67px rgb(255 255 255 / .17); }
+:root[data-full] .frame { border-radius: 0; }
+:root[data-full] .frame::after { display: none; }
+
+/* ---------- the three buttons ---------- */
+.win .lights .red { --c: var(--close); } .win .lights .yel { --c: var(--min); } .win .lights .gre { --c: var(--zoom); }
+/* Those that are not lit: almost white drops, their rim darker at the sides than above and below.
+   In the dark grey ones, there the light lies on the rim above and below. */
+.win .lights :is(button:disabled, span), .win.away-win .lights:not(:hover) > * { background: linear-gradient(#eeeef0, #f6f6f7); box-shadow: inset 1px 0 .4px -.3px rgb(0 0 0 / .23), inset -1px 0 .4px -.3px rgb(0 0 0 / .19), inset 0 0 0 .67px rgb(0 0 0 / .04); }
+.win[data-theme="dark"] .lights :is(button:disabled, span), .win[data-theme="dark"].away-win .lights:not(:hover) > * { background: linear-gradient(#545456, #4c4c4e); box-shadow: inset 0 1px .4px -.2px rgb(255 255 255 / .32), inset 0 -1px .4px -.2px rgb(255 255 255 / .26), inset 0 0 0 .67px rgb(255 255 255 / .05); }
+.win .lights span { width: 14px; height: 14px; border-radius: 50%; }
+
+/* ---------- side: from edge to edge, no pane that floats ---------- */
+.wside { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: linear-gradient(var(--g-side), var(--g-side)), var(--wall, none) var(--wx, 0) var(--wy, 0) / var(--ww, 100%) var(--wh, 100%) no-repeat, var(--side); }
+:root[data-clear] .wside { background: var(--g-side); }
+.wside .wtop { flex: none; height: var(--bar-h); padding: 20px 10px 0 19px; display: flex; align-items: flex-start; justify-content: space-between; }
+.wrow { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 9px; border-radius: 8px; text-align: left; }
+.wrow > :first-child { flex: none; }
+.away-win .wside { color: var(--ink-2); }
+
+/* ---------- toolbar: capsules that stand on the page ---------- */
+.wbar { flex: none; height: var(--bar-h); display: flex; align-items: center; gap: 8px; padding: 0 8px; position: relative; z-index: 2; }
+.wbar.line, .moved .wbar { box-shadow: 0 1px 0 var(--hair); }
+.wtitle { margin: 0; font: 700 15px/20px var(--font-display); letter-spacing: -.012em; color: var(--title); }
+.pill { flex: none; display: flex; align-items: center; height: 36px; padding: 3px; border-radius: 18px; background: var(--pill); box-shadow: var(--pill-edge); }
+.pill button { position: relative; display: grid; place-items: center; min-width: 38px; height: 30px; border-radius: 15px; transition: background-color var(--t); }
+.pill button .ic { font-size: 17px; } .pill button svg { width: 19px; height: 19px; }
+.pill button:hover { background: color-mix(in srgb, var(--pill-on) 60%, transparent); }
+.pill button:is(:active, [aria-checked="true"], [aria-expanded="true"]) { background: var(--pill-on); }
+.pill button:disabled { color: var(--ink-off); background: none; }
+.pill.one { padding: 0; } .pill.one button { min-width: 36px; height: 36px; border-radius: 18px; }
+.pill hr { flex: none; width: 1px; height: 16px; margin: 0 2px; border: 0; background: var(--hair); }
+.away-win .pill { background: color-mix(in srgb, var(--ink) 7%, var(--ground)); box-shadow: inset 0 0 0 .5px var(--hair); color: var(--ink-2); }
+.away-win .wtitle { color: var(--ink-off); }
+
+/* ---------- groups and rows of settings ---------- */
+.wgroup { background: var(--g-card); border-radius: 12px; }
+.wset { position: relative; display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 5px 10px; }
+.wset + .wset::before { content: ""; position: absolute; left: 10px; right: 10px; top: 0; height: 1px; background: var(--hair); }
+
+/* ---------- controls in a window: smaller and flatter than on glass ---------- */
+.win .switch { width: 36px; height: 16px; border-radius: 8px; background: var(--off); box-shadow: none; }
+.win .switch::after { left: 1.5px; top: 1.5px; width: 21px; height: 13px; border-radius: 6.5px; box-shadow: var(--knob-edge); }
+.win .switch[aria-checked="true"] { background: var(--tint); }
+.win .switch[aria-checked="true"]::after { transform: translateX(12px); }
+.win .slider .line { background: var(--off); }
+.win .slider .line::before { background: var(--tint); }
+.win .slider .line::after { opacity: 1; width: 20px; height: 15px; margin: -7.5px 0 0 -10px; border-radius: 7.5px; box-shadow: var(--knob-edge); }
+.win .slider.off .line::before { background: var(--ink-off); }
+/* Pop-up button: the value and a small round button with two arrows. */
+.popb { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; height: 24px; border-radius: 12px; padding: 0 0 0 8px; }
+.popb::after { content: ""; flex: none; width: 20px; height: 20px; margin-right: 4px; border-radius: 50%; background: var(--pill-on) no-repeat center / 8px 12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 12' fill='none' stroke='%23333' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.4 4.4 4 1.6l2.6 2.8M1.4 7.6 4 10.4l2.6-2.8'/%3E%3C/svg%3E"); }
+:root[data-theme="dark"] .popb::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 12' fill='none' stroke='%23eee' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.4 4.4 4 1.6l2.6 2.8M1.4 7.6 4 10.4l2.6-2.8'/%3E%3C/svg%3E"); }
+.popb:hover::after { background-color: var(--sel); }
+/* Checkbox: role="checkbox" */
+.tick { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4.5px; background: var(--off); }
+.tick[aria-checked="true"] { background: var(--tint) no-repeat center / 10px 10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.8 5.4 4.1 7.8 8.3 2.4'/%3E%3C/svg%3E"); }
+/* Segments: the chosen one filled with the accent. */
+.win .seg { padding: 0; border-radius: 6px; background: var(--off); } .win .seg button { height: 24px; border-radius: 6px; color: var(--ink); }
+.win .seg button:is([aria-checked="true"], [aria-pressed="true"]) { background: var(--lit); color: var(--on-lit); box-shadow: none; }
+.win .btn { height: 24px; padding: 0 14px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.win .btn:hover { background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.win .btn.main { height: 28px; border-radius: 14px; background: var(--lit); color: var(--on-lit); }
+.win .field { background: color-mix(in srgb, var(--ink) 4%, transparent); box-shadow: inset 0 0 0 .75px rgb(0 0 0 / .1), inset 0 1px 2px rgb(0 0 0 / .05); }
+:root[data-theme="dark"].win .field { box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .13); }
+@media (forced-colors: active) { .pill, .wgroup, .popb::after, .tick { border: 1px solid ButtonBorder; } .tick[aria-checked="true"], .win .switch[aria-checked="true"] { forced-color-adjust: none; background-color: Highlight; } }

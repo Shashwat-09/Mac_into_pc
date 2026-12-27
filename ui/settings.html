@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" class="win" data-theme="dark" data-skin="glass">
+<head>
+<meta charset="utf-8">
+<title>Mac_into_pc settings</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="window.css">
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+<div class="frame" id="app">
+  <aside class="wside">
+    <div class="wtop" data-tauri-drag-region>
+      <div class="lights" role="group" aria-label="Window"><button type="button" class="red" id="close" aria-label="Close settings" title="Close"><i class="ic" data-ic="close"></i></button><button type="button" class="yel" id="minimize" aria-label="Minimize" title="Minimize"><i class="ic" data-ic="minus"></i></button><button type="button" class="gre" id="zoom" aria-label="Zoom" title="Zoom"><i class="ic" data-ic="zoom"></i></button></div>
+    </div>
+    <div class="find"><i class="ic" data-ic="search"></i><input class="field" id="find" type="search" placeholder="Search" aria-label="Search settings" aria-controls="hits" autocomplete="off" spellcheck="false" maxlength="60"></div>
+    <div class="scroll" id="side">
+      <div id="nav" role="tablist" aria-label="Settings" aria-orientation="vertical"></div>
+      <div id="hits" role="group" aria-label="Settings found" hidden></div>
+    </div>
+    <p class="sr" id="found" role="status"></p>
+  </aside>
+  <main>
+    <header class="wbar" data-tauri-drag-region>
+      <div class="pill" role="group" aria-label="Back and forward">
+        <button type="button" id="back" aria-label="Back" title="Back" disabled><i class="ic" data-ic="left"></i></button><hr>
+        <button type="button" id="forward" aria-label="Forward" title="Forward" disabled><i class="ic" data-ic="right"></i></button>
+      </div>
+      <h1 class="wtitle cut" id="title" tabindex="-1" data-tauri-drag-region></h1>
+    </header>
+    <div class="scroll" id="pages"><p class="oops" id="dead" role="alert"></p></div>
+  </main>
+  <div class="cover" id="cover" hidden>
+    <section class="over" id="over" role="dialog" aria-modal="true" aria-labelledby="over-title">
+      <h2 id="over-title"></h2>
+      <div class="scroll" id="over-page"></div>
+      <div class="deeds"><button type="button" class="btn main" id="done">Done</button></div>
+    </section>
+  </div>
+  <div class="cover" id="welcome" hidden>
+    <section id="hello" role="dialog" aria-modal="true" aria-labelledby="hello-title"></section>
+  </div>
+</div>
+<script type="module" src="settings.js"></script>
+</body>
+</html>

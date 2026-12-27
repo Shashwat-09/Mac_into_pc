@@ -1,0 +1,129 @@
+/* The screen with the big clock, as screen saver and as lock screen (html.lock). No opacity on the parents of what is made of
+   glass: it would no longer see the picture behind it. */
+html, body, * { cursor: none !important; }
+html.lock.points, html.lock.points * { cursor: default !important; }
+body { color: #fff; }
+#ground, #stage, .layer, .layer > *, #shade { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The lock screen is never see-through, whatever happens to the picture. */
+#ground { display: none; background: #12141f; }
+.lock #ground { display: block; }
+#stage { opacity: 0; transition: opacity 600ms cubic-bezier(.3, 0, .2, 1); }
+.on #stage { opacity: 1; }
+.layer { opacity: 0; transition: opacity 800ms ease; overflow: hidden; }
+.layer.on { opacity: 1; }
+.lock .layer:first-child { transition-duration: 350ms; }
+.layer > * { display: block; object-fit: cover; }
+.layer > video { transition: opacity 800ms linear; }
+.layer > img { animation: walk 90s ease-in-out infinite alternate; }
+.layer > img.rests { animation-play-state: paused; }
+@keyframes walk { from { transform: scale(1.03) translate(-.8%, .5%); } to { transform: scale(1.09) translate(1.2%, -1%); } }
+/* The picture keeps its light and its colours. Where words stand it is multiplied darker in wide soft clouds, in a deep tone of the
+   picture itself; saver/shade.js measures how much, and says where they are. No veil over it: that would turn its colours grey. */
+#shade { overflow: hidden; }
+#shade i { position: absolute; opacity: 0; mix-blend-mode: multiply; transition: opacity var(--slow, 250ms) ease; }
+#shade #all { inset: 0; }
+.on #shade i { opacity: var(--a, 0); }
+.drift { translate: var(--dx, 0) var(--dy, 0); transition: translate 5s ease-in-out; }
+p, ul { margin: 0; padding: 0; }
+
+header { position: absolute; inset: 9.35% 0 auto; display: grid; justify-items: center; }
+#date { color: var(--tone, #fff); font: 600 23px/28px var(--font-display); letter-spacing: -.004em; }
+#figures { position: relative; }
+/* saver/shade.js reckons with these three numbers. */
+#glass { position: absolute; inset: 0; background: rgb(255 255 255 / var(--white, .4)); backdrop-filter: blur(14px) saturate(1.6) brightness(1.55); mask-size: 100% 100%; -webkit-mask-size: 100% 100%; }
+#face { display: block; position: relative; }
+#time { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.plain #time { position: static; width: auto; height: auto; clip-path: none; font: 600 12.4vh/1 var(--font-display); }
+.plain #figures { display: none; }
+
+#signs { position: absolute; top: 0; right: 31px; height: 28px; display: flex; align-items: center; gap: 19px; }
+#battery { display: flex; align-items: center; gap: 6px; font: 600 13px/16px var(--font); }
+#charge svg { display: block; overflow: visible; filter: drop-shadow(0 0 5px rgb(0 0 0 / .22)) drop-shadow(0 1px 1px rgb(0 0 0 / .14)); }
+#wifi { font-size: 15px; }
+
+/* A sheet of glass: --b is how much the picture behind it must be dimmed for the words on it. */
+#music, #notes li, #capsule { background: rgb(255 255 255 / .07); backdrop-filter: blur(22px) saturate(1.5) brightness(calc(var(--b, 1) * .84)); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .1), inset .5px 1px .5px rgb(255 255 255 / .3), inset -.5px -.75px .5px rgb(255 255 255 / .16), 0 6px 22px rgb(0 0 0 / .12); }
+#notes { list-style: none; display: grid; justify-items: center; gap: 8px; margin-top: 26px; }
+#notes li { display: flex; align-items: center; gap: 8px; height: 36px; max-width: 380px; padding: 0 15px 0 7px; border-radius: 18px; font-weight: 500; }
+#notes li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#notes li > span:only-child { padding-left: 8px; }
+#notes img { width: 24px; height: 24px; flex: none; }
+
+footer { position: absolute; inset: auto 0 5.4%; display: grid; justify-items: center; }
+#foot { display: grid; justify-items: center; }
+#who { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; font: 600 19px/1 var(--font-display); background: linear-gradient(#a9b1c6, #6d768f); box-shadow: 0 2px 10px rgb(0 0 0 / .18); }
+#who img { width: 100%; height: 100%; object-fit: cover; }
+/* The room around it is for the soft shadow, which would be cut off. */
+#name { max-width: 300px; margin: 6px 0 -3px; padding: 3px 10px; font: 600 15px/18px var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#line { display: grid; place-items: center; height: 30px; margin-top: 5px; }
+#hint { max-width: 330px; text-align: center; text-wrap: balance; }
+#capsule { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 14px 0 11px; border-radius: 15px; font-weight: 500; white-space: nowrap; }
+#capsule .ic { font-size: 13px; }
+#signin { height: 24px; margin-top: 8px; padding: 0 11px; border-radius: 12px; font-size: 12px; font-weight: 500; background: rgb(255 255 255 / .09); backdrop-filter: blur(18px) brightness(.8); }
+.points #signin:hover { background: rgb(255 255 255 / .17); backdrop-filter: blur(18px) brightness(.68); }
+#signin:focus-visible { outline-color: #fff; }
+#signin.gone { visibility: hidden; }
+#safe { margin-top: 4px; font-size: 12px; font-weight: 500; }
+#date, #name, #hint, #signs, #signin, #safe { text-shadow: 0 0 14px rgb(0 0 0 / .3), 0 1px 3px rgb(0 0 0 / .22); }
+
+#music { display: flex; align-items: center; width: 344px; height: 68px; margin-bottom: 26px; padding: 10px 12px 10px 10px; border-radius: 22px; }
+#cover { width: 48px; height: 48px; flex: none; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: rgb(255 255 255 / .16); }
+#cover:has(img) { background: none; }
+#cover .ic { font-size: 20px; }
+#cover img { width: 100%; height: 100%; object-fit: cover; }
+#track { flex: 1; min-width: 0; display: grid; gap: 2px; margin: 0 8px 0 11px; }
+#track > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#song { font-weight: 600; }
+#artist { color: rgb(255 255 255 / .9); }
+#artist:empty { display: none; }
+#music button { width: 34px; height: 34px; border-radius: 50%; font-size: 17px; text-align: center; }
+#music #play { font-size: 22px; }
+.points #music button:hover { background: rgb(255 255 255 / .14); }
+#music button:active { background: rgb(255 255 255 / .24); }
+
+/* Without glass: plain grounds, and figures of one colour. */
+:root[data-skin="solid"] :is(#music, #notes li, #capsule) { background: #2b2b31; backdrop-filter: none; }
+:root[data-skin="solid"] #signin { background: #3a3a41; backdrop-filter: none; }
+:root[data-skin="solid"].points #signin:hover { background: #4a4a52; }
+:root[data-skin="solid"] #glass { background: var(--tone, #fff); backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce) {
+  :root :is(#music, #notes li, #capsule) { background: #2b2b31; backdrop-filter: none; }
+  :root #signin { background: #3a3a41; backdrop-filter: none; }
+  :root.points #signin:hover { background: #4a4a52; }
+  :root #glass { background: var(--tone, #fff); backdrop-filter: none; }
+}
+
+/* Comes in 600 ms, goes in 250 ms: the clock flies up, the scene fades. */
+#date, #time, #figures > *, #signs > *, #notes li, #music, #foot > * { opacity: 0; transition: opacity 450ms ease 120ms; }
+.on :is(#date, #time, #figures > *, #signs > *, #notes li, #music, #foot > *) { opacity: 1; }
+#date, #figures { transform: translateY(34px) scale(.965); transition: transform 600ms cubic-bezier(.2, .9, .25, 1), opacity 450ms ease 120ms; }
+.on :is(#date, #figures) { transform: none; }
+/* The lock screen is there at once: only a breath of movement, and the rest after the clock. */
+.lock:not(.off) :is(#date, #figures) { transition-duration: 350ms, 250ms; transition-delay: 0s; }
+.lock:not(.on, .off) :is(#date, #figures) { transform: translateY(8px); }
+.lock:not(.off) :is(#date, #figures > *) { transition: opacity 250ms ease; }
+.lock:not(.off) :is(#notes li, #music, #foot > *, #signs > *) { transition: opacity 350ms ease 260ms; }
+.lock #stage { transition-duration: 250ms; }
+
+.off :is(#stage, #shade i, #date, #time, #figures, #figures > *, #signs > *, #notes li, #music, #foot > *) { transition-duration: 250ms; transition-delay: 0s; transition-timing-function: cubic-bezier(.4, 0, .9, .6); }
+.off :is(#date, #figures) { transform: translateY(-120px); }
+/* Signed in: the clock lifts, and the picture goes over into the same picture on the desktop, which runs on (900 ms in all). */
+.lock.off :is(#date, #figures) { transition: transform 420ms cubic-bezier(.5, 0, .75, .3), opacity 300ms ease 60ms; }
+.lock.off :is(#date, #figures > *) { transition: opacity 300ms ease 60ms, transform 420ms cubic-bezier(.5, 0, .75, .3); }
+.lock.off :is(#stage, #ground) { opacity: 0; transition: opacity 760ms cubic-bezier(.45, 0, .4, 1) 140ms; }
+.lock.off.covered #ground { transition: none; }
+/* Before the picture is see-through: there is nothing to multiply then. */
+.lock.off #shade i { transition: opacity 420ms ease; }
+.lock.off .layer > img { transition: transform 880ms cubic-bezier(.4, 0, .2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .layer > img { animation: none; }
+  :is(#date, #figures), .off :is(#date, #figures), .lock:not(.on, .off) :is(#date, #figures) { transform: none; }
+  /* fades stay, they are no movement */
+  #stage, #shade i, .layer { transition-duration: 400ms !important; }
+  #date, #figures > *, #signs > *, #notes li, #music, #foot > * { transition-duration: 300ms !important; }
+  .off :is(#stage, #shade i, #date, #figures > *, #signs > *, #notes li, #music, #foot > *) { transition-duration: 250ms !important; }
+  .lock.off :is(#stage, #ground) { transition-duration: 700ms !important; }
+}
+@media (prefers-contrast: more) { #artist { color: #fff; } }
+@media (forced-colors: active) { #shade, #who, #glass, #face, #cover, #ground { forced-color-adjust: none; } p, time, #signs { color: #fff; forced-color-adjust: none; } #music, #notes li, #capsule { background: #000; color: #fff; border: 1px solid #fff; forced-color-adjust: none; } button { color: #fff; forced-color-adjust: none; } }

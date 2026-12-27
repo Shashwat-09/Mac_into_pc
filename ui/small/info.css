@@ -1,0 +1,60 @@
+/* Get Info. Sizes: finder-get-info; everything is 11/14 but the name. */
+[data-tag] { --tag: #8e8e93; }
+[data-tag="red"] { --tag: #dc4534; } [data-tag="orange"] { --tag: #de8c34; } [data-tag="yellow"] { --tag: #e6be44; } [data-tag="green"] { --tag: #5db551; } [data-tag="blue"] { --tag: #2d67ec; } [data-tag="purple"] { --tag: #a558c6; }
+:root { --line: #e3e3e4; --quiet: #717176; --arrow: #929297; } :root[data-theme="dark"] { --line: #3a3a3c; --quiet: #a4a4a9; --arrow: #8b8b90; }
+.infos .frame { min-height: 0; } .tall .infos .frame { height: 100vh; } .tall .infos #page { overflow-y: auto; }
+.infos #page { padding: 0; }
+/* The title stands in the middle until it is too long; then it begins behind the buttons. */
+.infos .shead { height: 33px; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--line) 45%, transparent); }
+.infos .shead .lights { flex: 1 0 0; min-width: 60px; }
+.infos .shead h1 { position: static; flex: 0 1 auto; min-width: 0; margin: -1px 5px 0 14px; text-align: left; line-height: 16px; }
+.infos .shead h1 img { width: 16px; height: 16px; margin: 0 3px 0 -2px; vertical-align: -3px; opacity: .8; }
+/* Behind another window, as in force.css. */
+.away-win .infos .shead h1 { color: var(--ink-off); } :root:not([data-theme="dark"]).away-win .infos .shead h1 { color: color-mix(in srgb, var(--ink) 60%, var(--ground)); }
+.away-win .infos .shead h1 img { opacity: .5; }
+.infos .shead::before { content: ""; order: 9; flex: 1 1 0; }
+.info { font-size: 11px; font-weight: 500; line-height: 14px; letter-spacing: 0; padding-bottom: 1px; }
+.top { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; grid-template-rows: 16px 14px; gap: 3.670px 6px; height: 49.670px; padding: 7px 8px 0 11px; }
+.top img { grid-row: 1 / 3; margin-top: 2.670px; } .top .name { font: 700 13px/16px var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top .size { font-size: 13px; line-height: 16px; } .top .date { grid-column: 2 / 4; font-weight: 400; color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tags { margin: 0 4px 3px; box-shadow: inset 0 0 0 .67px #cfd8dc; background: var(--ground); } :root[data-theme="dark"] .tags { box-shadow: inset 0 0 0 .67px #4a4e52; }
+.tagfield { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 2px 3px; width: 100%; min-height: 33px; padding: 1.300px 3px 2px; text-align: left; border-radius: 2px; }
+.tagfield .hint { font-weight: 400; color: var(--quiet); padding: 0; } .token { height: 14px; padding: 0 6px; border-radius: 7px; background: color-mix(in srgb, var(--tag) 30%, var(--ground)); color: var(--ink); }
+.dots { display: flex; align-items: center; height: 26px; padding: 0 1px 2px; } .dot { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; }
+.dot i { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--tag); transition: transform var(--t); } .dot:hover i { transform: scale(1.2); }
+.dot[aria-checked="true"] i::after { content: ""; width: 8px; height: 5px; margin-top: -2px; border: solid #fff; border-width: 0 0 1.6px 1.6px; rotate: -45deg; } .dot[data-tag="yellow"] i::after { border-color: #3b2f00 !important; }
+.tagname { margin-left: 6px; color: var(--quiet); }
+.info > .oops { margin: 0 8px 6px; border-radius: 8px; font-size: 11px; line-height: 14px; padding: 5px 10px 5px 30px; } .info > .oops:not(:empty)::before { left: 8px; top: 4px; }
+.info > .oops:first-child { margin-top: 10px; margin-bottom: 14px; }
+section { border-top: 1px solid var(--line); } section h2 { margin: -1px 0 0; font: inherit; }
+.fold { display: flex; align-items: center; width: 100%; height: 20px; padding: 1px 8px 0 7px; text-align: left; }
+.fold:focus-visible { outline-offset: -2px; border-radius: 6px; }
+.arrow { flex: none; width: 10px; height: 10px; margin-right: 5px; background: var(--arrow); -webkit-mask: no-repeat center / 10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%23000' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.400 1.600L6.800 5 3.400 8.400'/%3E%3C/svg%3E"); mask: no-repeat center / 10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%23000' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.400 1.600L6.800 5 3.400 8.400'/%3E%3C/svg%3E"); transition: rotate var(--t) var(--ease); }
+.fold[aria-expanded="true"] .arrow { rotate: 90deg; } .fold[aria-expanded="true"] { height: 23px; }
+.in { padding: 3px 12px 8px; }
+.info dl { display: grid; grid-template-columns: minmax(55px, auto) minmax(0, 1fr); column-gap: 4px; margin: 0; } .part-more dl { grid-template-columns: minmax(55px, fit-content(120px)) minmax(0, 1fr); }
+.info dt { text-align: right; } .info dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; user-select: text; }
+.info .none { padding: 0; margin: 0 0 0 59px; color: inherit; }
+.by { display: inline-block; margin: 0 1.300px 0 1px; width: 3.500px; height: 4.500px; vertical-align: 1px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.checks { display: grid; justify-items: start; margin: 10px 0 0 43px; } .check { display: flex; align-items: center; gap: 5px; height: 20.500px; }
+#bytes, .check { font-weight: 400; }
+.check .tick { width: 13px; height: 13px; border-radius: 3.5px; position: relative; } .check .tick::before { content: ""; position: absolute; inset: -4px; } .check .tick:disabled { opacity: .5; } :root:not([data-theme="dark"]) .check .tick:not([aria-checked="true"]) { background: #e5e5e7; }
+.part-general .in { padding-bottom: 4.330px; }
+.in .field { display: block; width: 100%; height: 22px; padding: 0 6px; border-radius: 5px; font: 400 11px/14px var(--font); } .in textarea.field { height: 54px; padding: 4px 6px; resize: none; white-space: pre-wrap; }
+.in .btn { height: 20px; padding: 0 10px; border-radius: 5px; font: 450 11px/14px var(--font); }
+.sure { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 6px; } .sure p { flex: 1 0 100%; margin: 0; }
+.in p { margin: 0; } .quiet { color: var(--quiet); font-weight: 400; }
+.with { display: grid; justify-items: start; gap: 6px; } .pick { width: 100%; height: 22px; gap: 6px; padding-left: 6px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 7%, transparent); font-size: 11px; line-height: 14px; } .pick .cut { flex: 1; text-align: left; } .pick::after { width: 16px; height: 16px; margin-right: 3px; background-size: 7px 10px; }
+.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list { position: absolute; z-index: 9; padding: 5px; border-radius: 12px; background: var(--over); box-shadow: 0 0 0 .5px var(--stroke), var(--shadow); overflow-y: auto; font-size: 11px; line-height: 14px; }
+.one { display: flex; align-items: center; gap: 6px; width: 100%; height: 24px; padding: 0 8px; border-radius: 7px; text-align: left; } .one:is(:hover, :focus) { background: var(--lit); color: var(--on-lit); outline: none; }
+.part-preview .in { padding: 3px 16px 8px; } .look { display: grid; place-items: center; height: 197px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.look img { max-width: calc(100% - 2px); max-height: calc(100% - 2px); object-fit: contain; } .look img:is(.image, .video, .pdf) { width: 100%; height: 100%; border-radius: 4px; }
+.rights table { width: 100%; margin-top: 6px; border-collapse: collapse; table-layout: fixed; border: 1px solid var(--line); } .rights :is(th, td) { height: 20px; padding: 0 8px; text-align: left; font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rights th { font-weight: 500; border-bottom: 1px solid var(--line); } .rights :is(th, td):first-child { width: 58%; } .rights tbody tr:nth-child(odd) { background: var(--card); } .who { display: flex; align-items: center; gap: 5px; } .who svg { flex: none; width: 14px; height: 14px; fill: var(--quiet); }
+/* a folder in the colour of its tag, as in ui/finder/views.css */
+[data-tint="green"] .face { filter: hue-rotate(-88deg) brightness(.94); } [data-tint="blue"] .face { filter: hue-rotate(32deg) saturate(2.6) brightness(.95); }
+[data-tint="purple"] .face { filter: hue-rotate(72deg) brightness(.92); } [data-tint="red"] .face { filter: hue-rotate(156deg) saturate(2.2) brightness(.94); }
+[data-tint="orange"] .face { filter: hue-rotate(188deg) saturate(1.4); } [data-tint="yellow"] .face { filter: hue-rotate(204deg) saturate(1.2) brightness(1.12); } [data-tint="gray"] .face { filter: saturate(0); }
+@media (prefers-contrast: more) { .check .tick { outline: 1px solid var(--ink); outline-offset: -1px; } :root, :root[data-theme="dark"] { --quiet: var(--ink); --arrow: var(--ink); --line: color-mix(in srgb, var(--ink) 55%, transparent); } }
+@media (forced-colors: active) { .check .tick { forced-color-adjust: none; outline: 1px solid ButtonText; outline-offset: -1px; } .arrow, .by { background: ButtonText; } .dot i { forced-color-adjust: none; } .tags, .look, .rights table { border: 1px solid ButtonBorder; } }

@@ -1,0 +1,24 @@
+/* Force Quit. Sizes: force-quit. */
+/* As high as its page, not as its window: the window follows it when the list or a sentence goes again. */
+.forcing .frame { min-height: 0; }
+.forcing .shead h1 { left: 84px; right: 16px; text-align: left; color: color-mix(in srgb, var(--ink) 80%, var(--ground)); }
+/* Behind another window. 13 bold is small text: in light that ink would be too weak for it. */
+.away-win .forcing .shead h1 { color: var(--ink-off); } :root:not([data-theme="dark"]).away-win .forcing .shead h1 { color: color-mix(in srgb, var(--ink) 60%, var(--ground)); }
+.forcing #page { padding: 19px 16px 16px 20px; }
+.say { margin: 0 16px 0 0; font-weight: 400; letter-spacing: -.008em; }
+.apps { margin: 8px 4px 0 0; padding: 1px 0; overflow: auto; background: var(--ground); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 11%, transparent); }
+.one { display: flex; align-items: center; gap: 0; height: 22px; margin: 0 1px; padding-left: 7px; letter-spacing: -.012em; }
+.one img { flex: none; width: 18px; height: 18px; margin-right: 3px; }
+.one .cut { padding-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.one.hung .cut { color: var(--danger); }
+.one[aria-selected="true"], .one.hung[aria-selected="true"] .cut { background: var(--lit); color: var(--on-lit); }
+.away-win .one[aria-selected="true"], .away-win .one.hung[aria-selected="true"] .cut { background: color-mix(in srgb, var(--ink) 14%, var(--ground)); color: var(--ink); }
+.apps:focus-visible { outline-offset: 0; }
+.forcing .oops { margin: 10px 4px 0 0; } .forcing .oops:empty { display: none; }
+.end { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; min-height: 28px; }
+.note { display: grid; justify-items: start; margin: 0; font-size: 11px; line-height: 13px; }
+.link { min-height: 20px; margin: -3px 0 -4px; line-height: 13px; text-decoration: underline; text-underline-offset: 1.5px; color: inherit; }
+.end .btn { min-width: 84px; font-weight: 450; }
+.end .btn:disabled { opacity: .45; }
+/* Windows takes shadows away there: a border in the place of the line. */
+@media (forced-colors: active) { .apps { padding: 0; border: 1px solid ButtonBorder; } .one { margin: 0; } .one[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }

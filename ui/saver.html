@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Clock</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="saver.css">
+<script type="module" src="saver/guard.js"></script>
+<script type="module" src="saver.js"></script>
+</head>
+<body>
+<div id="ground" aria-hidden="true"></div>
+<main id="stage" aria-hidden="true"></main>
+<div id="shade" aria-hidden="true"><i id="all"></i><i id="high"></i><i id="side"></i><i id="low"></i></div>
+<div id="signs" class="drift">
+  <span id="battery" role="img" hidden><span id="level"></span><span id="charge" aria-hidden="true"></span></span>
+  <i id="wifi" class="ic" role="img" hidden></i>
+</div>
+<header class="drift">
+  <p id="date"></p>
+  <time id="time"></time>
+  <div id="figures" aria-hidden="true"><div id="glass"></div><canvas id="face"></canvas></div>
+  <ul id="notes" aria-label="Messages" hidden></ul>
+</header>
+<footer class="drift">
+  <section id="music" aria-label="Now Playing" hidden>
+    <div id="cover" aria-hidden="true"></div>
+    <div id="track"><b id="song"></b><span id="artist"></span></div>
+    <button id="prev" class="ic" tabindex="-1" aria-label="Previous Track" data-ic="prev"></button>
+    <button id="play" class="ic" tabindex="-1" aria-label="Play"></button>
+    <button id="next" class="ic" tabindex="-1" aria-label="Next Track" data-ic="next"></button>
+  </section>
+  <div id="foot">
+    <span id="who" aria-hidden="true"></span>
+    <p id="name"></p>
+    <div id="line" role="status"><p id="hint"></p><p id="capsule" hidden><i class="ic" data-ic="lock"></i><span id="words"></span></p></div>
+    <button id="signin" tabindex="-1" hidden>Use Windows Sign-In</button>
+    <p id="safe" hidden>Safe mode: not locked</p>
+  </div>
+</footer>
+</body>
+</html>

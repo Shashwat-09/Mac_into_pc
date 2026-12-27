@@ -1,0 +1,209 @@
+/* The dock. dock.js sets --s (what one sees of an icon), --big (that at full magnification), --plate (height of the plate), --under
+   (between an icon and the edge of the plate), --r (its radius), --veil (the trace of colour on the glass) and --px (one css px at rest, in em of a tile). */
+:root { --s: 43px; --big: 70px; --plate: 74px; --under: 15px; --one: 1px; --r: 23px; --cap: 52px; --out: 32px; --px: .0254em; --edge: 5px; --veil: transparent; --dark-ink: rgb(0 0 0 / .92); --light-ink: rgb(255 255 255 / .94); }
+:root[data-theme="dark"] { --dot: var(--light-ink); --dot-2: var(--dark-ink); --cut: rgb(255 255 255 / .3); --cut-2: rgb(18 24 38 / .43); --name: rgb(62 62 66 / .78); --name-ink: #fff; --name-rim: rgb(255 255 255 / .2);
+  --rim: inset 0 var(--line) 0 rgb(255 255 255 / .27), inset 0 calc(-1 * var(--line)) 0 rgb(255 255 255 / .27), inset 0 0 2.5px rgb(255 255 255 / .12); --side: rgb(0 0 0 / .24); }
+:root[data-theme="light"] { --dot: var(--dark-ink); --dot-2: var(--light-ink); --cut: rgb(18 24 38 / .43); --cut-2: rgb(255 255 255 / .3); --name: rgb(243 240 240 / .78); --name-ink: #323234; --name-rim: rgb(255 255 255 / .45);
+  --rim: inset 0 var(--line) 0 rgb(255 255 255 / .4), inset 0 calc(-1 * var(--line)) 0 rgb(255 255 255 / .56); --side: rgb(0 0 0 / .24); }
+/* The light lies on the upper and the lower edge only; at the two ends the glass has a thin dark line instead. Nothing falls on the desktop. */
+:root { --line: round(1px, var(--one)); --cast: calc(-1 * var(--one)) 0 0 var(--side), var(--one) 0 0 var(--side); }
+
+/* glass.js marks white behind on <html>; here only the upper sheet has wells, so the mark sits on it. Same values as tokens.css. */
+:root[data-theme="light"] :is(.on-white, .no-glass) { --fill: rgb(0 0 0 / .05); --fill-hover: rgb(0 0 0 / .09); --fill-press: rgb(0 0 0 / .15); --track: rgb(0 0 0 / .11); --sheen: transparent; }
+
+#shelf { position: fixed; inset: 0; transition: transform 240ms var(--ease); }
+#shelf.away { transform: translateY(calc(var(--plate) + 48px)); }
+
+/* ---------- the plate. #plate is its place at rest; #glass has the parts one sees, which move with transforms only. ----------
+   Two round boxes lie over each other, one starts at the left end and one stops at the right end: what both show is the plate, with true corners at any width.
+   The window is see-through: what lies on the desktop shines through the plate as it is, and --veil is all the colour it has. */
+#plate, #glass { position: absolute; left: 0; bottom: var(--edge); height: var(--plate); pointer-events: none; }
+#plate { border-radius: var(--r); }
+.clip { position: absolute; left: 0; top: 0; width: 100vw; height: 100%; overflow: hidden; border-radius: var(--r); }
+.to { background: var(--veil); transition: background-color .18s linear; } /* as the glass under it comes and goes: lens.rs */
+/* Rim and shadow in three parts: two ends, and a middle cut off in the same way. */
+/* Always layers: at rest too they meet without a line between them. */
+.edge { will-change: transform; position: absolute; left: 0; top: calc(-1 * var(--out)); height: calc(var(--plate) + 2 * var(--out)); overflow: hidden; }
+.edge i { position: absolute; top: var(--out); width: 400px; height: var(--plate); border-radius: var(--r); box-shadow: var(--cast), var(--rim); }
+.left, .right { width: calc(var(--cap) + var(--out)); }
+.left { margin-left: calc(-1 * var(--out)); } .left i { left: var(--out); }
+.right { margin-left: calc(-1 * var(--cap)); } .right i { right: var(--out); }
+.middle, .stop { width: 100vw; } .stop { top: 0; } .stop i { left: -60px; width: calc(100vw + 120px); }
+#glass.no-glass .edge i { box-shadow: 0 0 0 .5px rgb(0 0 0 / .2), 0 3px 14px rgb(0 0 0 / .1), inset 0 0 0 1px var(--stroke); }
+
+.item, .divider { position: absolute; left: 0; }
+.item { top: 0; width: var(--s); height: var(--s); touch-action: none; }
+.item:focus-visible { outline: 0; }
+.item:focus-visible .icon { outline: calc(3 * var(--px)) solid var(--tint); outline-offset: calc(2 * var(--px)); border-radius: .26em; }
+.divider { width: 1px; height: calc(var(--plate) * .72); bottom: calc(var(--edge) + var(--plate) * .14); background: var(--cut); }
+
+/* 1em = the side of the tile. While it grows it is laid out at its largest size and scaled down, so it stays sharp; at rest (.still) nothing is scaled. */
+.icon { position: absolute; bottom: 0; left: calc((var(--s) - var(--big)) / 2); width: var(--big); height: var(--big); font-size: var(--big); transform-origin: 50% 100%; line-height: 1; }
+.still > .icon { left: 0; top: 0; width: var(--s); height: var(--s); font-size: var(--s); }
+/* Two pictures: the one at rest has exactly its own pixels, the other is the large one. Numbers: place() in dock.js. */
+.icon > img { position: absolute; display: block; object-fit: contain; width: calc(var(--k) * 1em); height: calc(var(--k) * 1em); left: calc(((1 - var(--k)) / 2 + var(--dx)) * 1em); top: calc(((1 - var(--k)) / 2 + var(--dy)) * 1em); }
+.still > .icon > .rest { width: var(--w); height: var(--w); left: 0; top: 0; transform: var(--at); }
+.item:not(.still) .two > .rest, .still .two > .grown { visibility: hidden; }
+/* A folder is a little wider than a tile. */
+.item.folder .icon > .face:not(.shutter) { scale: 1.1; }
+.item.down .icon > :not(.badge) { filter: brightness(.58); }
+#shelf.live :is(.item, .icon, .divider, .clip) { will-change: transform; }
+.item.new .icon { animation: arrive 260ms var(--ease); }
+@keyframes arrive { from { opacity: 0; scale: .3; } }
+
+/* ---------- own drawings, in the shape and size of a tile ---------- */
+.face { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 .0097em .053em rgb(0 0 0 / .27)); font-family: var(--font-display); text-anchor: middle; }
+.face .week { font-size: 19px; font-weight: 600; fill: #f03a35; }
+.face .day { font-size: 56px; font-weight: 400; letter-spacing: -.03em; fill: #1d1d1f; }
+.face .letter { font-size: 52px; font-weight: 600; fill: #fff; }
+/* Dark icons: the day is one of them. */
+:root[data-icons="dark"] :is(.date, .apps) > .ground { fill: #1b1b1d; } :root[data-icons="dark"] .date .day { fill: #fff; } :root[data-icons="dark"] .date .week { fill: #ff5a52; }
+/* Clear and tinted icons: the tones of on_glass() and tinted() in app/src/icons.rs. */
+:root[data-icons="clear"] :is(.date, .apps) > .ground { fill: rgb(204 207 214 / .3); } :root[data-icons="clear"] :is(.date text, .apps rect) { fill: #fff; }
+:root[data-icons="tinted"] :is(.date, .apps) > .ground { fill: color-mix(in srgb, rgb(var(--tint-rgb)) 30%, #121212); } :root[data-icons="tinted"] :is(.date text, .apps rect) { fill: color-mix(in srgb, rgb(var(--tint-rgb)) 42%, #fff); }
+:root:is([data-icons="clear"], [data-icons="tinted"]) .apps rect:nth-of-type(even) { opacity: .72; }
+/* An open folder: a tile of glass with an arrow down stands in its place. */
+.shutter { visibility: hidden; filter: none; }
+.shutter .arrow { fill: none; stroke: var(--dot); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.shutter.other .arrow { stroke: var(--dot-2); }
+/* Over a blurred window, which may be white: with all its own white the tile would come too near to the light arrow. */
+:root[data-theme="dark"] .frosted .shutter > path:not(.arrow) { fill-opacity: .16; }
+.unfolded .icon > * { visibility: hidden; } .unfolded .icon > .shutter { visibility: visible; }
+.papers { visibility: hidden; }
+.full .papers { visibility: visible; }
+.full .tub { transform: translate(5px, 10px) scale(.9); }
+.tubs { filter: none; } .tubs .lip { stroke: #dfdfe4; } .tubs .dark { display: none; }
+:root[data-icons="dark"] .tubs .dark { display: inline; } :root[data-icons="dark"] .tubs .light { display: none; } :root[data-icons="dark"] .tubs .lip { stroke: #7b7c82; } :root[data-icons="dark"] .tubs .hole { fill: #34363d; }
+
+/* Downloads: its newest files, one behind the other. */
+.pile { position: absolute; inset: 0; }
+.photo { --in: round(.02em, var(--one)); position: absolute; left: round(.12em, var(--one)); top: round(.16em, var(--one)); width: round(.76em, var(--one)); height: round(.8em, var(--one)); border-radius: .07em; background: #fff; box-shadow: 0 0 0 .5px rgb(0 0 0 / .16), 0 .02em .05em rgb(0 0 0 / .32); overflow: hidden; }
+.photo:nth-last-child(2) { transform: translateY(-.075em) scale(.9); }
+.photo:nth-last-child(3) { transform: translateY(-.145em) scale(.8); }
+.photo > * { position: absolute; inset: var(--in); width: calc(100% - 2 * var(--in)); height: calc(100% - 2 * var(--in)); }
+.photo img { display: block; object-fit: cover; border-radius: .055em; }
+.photo.plain { --in: round(.06em, var(--one)); }
+.photo.plain img { object-fit: contain; object-position: 50% 0; }
+.photo .ic { display: grid; place-items: center; font-size: .4em; color: #6b6b70; }
+
+/* ---------- marks ---------- */
+/* The ring around a dot is hardly to be seen; it keeps the dot apart from a window that happens to stand behind the plate. */
+.dot { --d: max(3px, round(var(--under) * .262, var(--one))); position: absolute; left: calc((var(--s) - var(--d)) / 2); bottom: calc(var(--d) - var(--under)); width: var(--d); height: var(--d); border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 .5px color-mix(in srgb, var(--dot-2) 8%, transparent); opacity: 0; transition: opacity 160ms; }
+.item.runs .dot { opacity: 1; }
+.muted .dot { background: rgb(255 255 255 / .62); }
+.other .dot { background: var(--dot-2); box-shadow: none; } .other .divider { background: var(--cut-2); }
+.badge { position: absolute; right: calc(-5 * var(--px)); top: calc(-5 * var(--px)); display: grid; place-items: center; min-width: calc(20 * var(--px)); height: calc(20 * var(--px)); padding: 0 calc(5 * var(--px)); border-radius: calc(10 * var(--px)); background: #e8222a; box-shadow: 0 calc(1 * var(--px)) calc(3 * var(--px)) rgb(0 0 0 / .3); }
+.badge b { font: 600 calc(12 * var(--px))/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; }
+
+.item.dragging { z-index: 5; }
+.item.dragging .dot { visibility: hidden; }
+.item.dragging .icon > :not(.badge) { filter: drop-shadow(0 .1em .14em rgb(0 0 0 / .35)); }
+
+/* a small cloud where something was thrown away */
+.puff { position: fixed; z-index: 6; width: 0; height: 0; pointer-events: none; }
+.puff i { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, rgb(226 228 234 / .9) 60%, rgb(200 203 212 / .5)); }
+
+/* the name above an icon */
+#tip { position: fixed; left: 0; top: 0; z-index: 9; max-width: 320px; padding: 4px 11px; border-radius: 12px; background: var(--name); color: var(--name-ink); box-shadow: inset 0 0 0 .5px var(--name-rim), 0 0 0 .5px rgb(0 0 0 / .12), 0 2px 8px rgb(0 0 0 / .14); font-weight: 450; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; pointer-events: none; transition: opacity 90ms; }
+:root[data-skin="solid"] { --name: var(--ground-2); }
+#tip.show { opacity: 1; }
+
+/* ---------- the sheet above the dock ---------- */
+#pop { position: fixed; z-index: 10; width: max-content; max-width: calc(100vw - 16px); --r-sheet: 22px; }
+#pop:focus { outline: 0; }
+#pop.away { pointer-events: none; }
+.topic { padding: 5px 9px 3px 24px; font-weight: 600; }
+#pop:is(.stack, .card).away { transform: translateY(10px) scale(.95); }
+#pop { transform-origin: 50% 100%; }
+#pop > .body { padding: 5px; }
+#pop.menu > .body { min-width: 200px; max-width: 340px; }
+#pop :focus-visible { outline-offset: -2px; }
+#pop.menu :focus-visible { outline: 0; }
+/* A menu and the small one beside its line "Options": two pieces of glass on one sheet. The second has its place before it opens. */
+#pop.menu:not([hidden]) { display: flex; align-items: flex-end; gap: 3px; }
+#pop.menu.turned { flex-direction: row-reverse; }
+#pop > .fly { align-self: flex-start; min-width: 180px; padding: 5px; }
+#pop > .fly:not(.cell) { visibility: hidden; }
+#pop.menu > .cell { border-radius: var(--r-menu); box-shadow: var(--shadow); }
+#pop.menu.no-glass > .cell { box-shadow: var(--shadow), inset 0 0 0 1px var(--stroke); }
+#pop .end .ic { font-size: 10px; }
+.ticks .row { padding-left: 24px; position: relative; }
+.mark { position: absolute; left: 8px; top: 0; height: 100%; display: grid; place-items: center; width: 12px; }
+.mark .ic { font-size: 11px; }
+.mark.low::before { content: ""; width: 6px; height: 6px; rotate: 45deg; border-radius: 1px; background: currentColor; }
+
+#pop.windows > .body { width: 360px; padding: 8px; }
+#pop.windows h2 { margin: 0; padding: 4px 9px 6px; font-weight: 600; }
+.pair { display: flex; align-items: center; gap: 4px; }
+.pair .row { flex: 1; min-width: 0; min-height: 28px; }
+.round.bare:not(:hover) { background: none; }
+
+/* window pictures */
+#pop.card > .body { display: flex; gap: 2px; padding: 7px; }
+.win { position: relative; flex: none; width: 212px; border-radius: 15px; transition: background-color var(--t); }
+.win:hover { background: var(--fill-hover); }
+.win .go { display: block; width: 100%; padding: 6px; border-radius: inherit; }
+.frame { display: grid; place-items: center; height: var(--tall, 112px); }
+.frame > img { display: block; max-width: 100%; max-height: var(--tall, 112px); min-width: 0; border-radius: 9px; box-shadow: 0 0 0 .5px var(--stroke), 0 3px 10px rgb(0 0 0 / .24); }
+.frame.group { align-content: center; gap: 4px; border-radius: 9px; }
+.frame.group > img { width: 60px; height: 60px; border-radius: 0; box-shadow: none; object-fit: contain; }
+.win .name { display: block; margin-top: 5px; padding: 0 4px; font-size: 12px; line-height: 16px; font-weight: 500; text-align: center; }
+.round.shut, .round.look { position: absolute; width: 22px; height: 22px; opacity: 0; background: var(--ground); box-shadow: 0 0 0 .5px var(--stroke), 0 2px 6px rgb(0 0 0 / .3); transition: opacity 110ms; }
+.round.shut { left: 1px; top: 1px; }
+.round.shut::after, .round.look::after { content: ""; position: absolute; inset: -3px; }
+button.round:is(.shut, .look):hover { background: var(--knob); color: var(--on-knob); }
+.round.shut .ic { font-size: 9px; }
+.round.look .ic { font-size: 12px; }
+.win:hover .shut, .win:focus-within:has(:focus-visible) .shut, .cell:hover .look, .cell:focus-within:has(:focus-visible) .look { opacity: 1; }
+.more { align-self: center; margin: 0 6px; font-weight: 600; }
+
+/* a folder as a grid */
+#pop.stack > .body { width: 432px; padding: 10px 10px 8px; }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cell { position: relative; min-width: 0; border-radius: 14px; }
+.grid .cell:hover { background: var(--fill-hover); }
+.file { display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; padding: 8px 5px 5px; border-radius: inherit; }
+.file:active .shot { filter: brightness(.6); }
+.shot { display: grid; place-items: center; width: 100%; height: var(--th, 60px); margin-bottom: 5px; }
+.shot img { max-width: 100%; max-height: var(--th, 60px); min-height: 0; object-fit: contain; }
+.shot img.thumb { max-width: 88%; border-radius: 4px; box-shadow: 0 0 0 .5px rgb(0 0 0 / .16), 0 2px 6px rgb(0 0 0 / .26); }
+.shot .ic { font-size: 32px; }
+.file .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; width: 100%; height: 30px; font-size: 12px; line-height: 15px; font-weight: 500; text-align: center; overflow-wrap: anywhere; }
+.round.look { top: 4px; right: 6px; }
+.whole { display: flex; justify-content: center; margin-top: 6px; }
+#pop.stack .none { padding: 26px 10px; text-align: center; }
+
+/* A folder as a fan: every file stands on its own over the desktop, its name in a capsule at the left. Places and lean: dock/fan.js. */
+#pop.fan.away { transform: none; }
+#pop.fan > .body { position: relative; padding: 0; overflow: visible; max-height: none !important; }
+#pop.fan .leaf { position: absolute; width: var(--leaf); height: var(--leaf); }
+.leaf .file { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border-radius: 10px; outline: 0; }
+.leaf .shot { height: 100%; margin: 0; }
+.leaf .shot img { width: 100%; max-height: 100%; height: 100%; filter: drop-shadow(0 5px 7px rgb(0 0 0 / .3)); }
+/* A picture fills its own shape only, so that its corners can be round. */
+.leaf .shot img.thumb { width: auto; height: auto; max-width: 100%; border-radius: 5px; box-shadow: 0 6px 12px rgb(0 0 0 / .3), 0 0 1px rgb(0 0 0 / .4); filter: none; }
+.leaf .shot .ic { font-size: calc(var(--leaf) * .7); color: var(--name-ink); }
+.tag { position: absolute; right: calc(100% + 10px); top: 50%; max-width: 268px; height: 24px; margin-top: -12px; padding: 0 12px; overflow: hidden; text-overflow: ellipsis; border-radius: 12px; background: var(--name); color: var(--name-ink); box-shadow: inset 0 0 0 .5px var(--name-rim), 0 1px 5px rgb(0 0 0 / .1); font-weight: 450; line-height: 24px; white-space: nowrap; transition: background-color var(--t), color var(--t); }
+.mirrored .tag { right: auto; left: calc(100% + 10px); }
+/* The way from the picture to its name belongs to both: nothing goes out in between. */
+.leaf .file::before { content: ""; position: absolute; right: 100%; top: 50%; width: 10px; height: 24px; margin-top: -12px; }
+.mirrored .file::before { right: auto; left: 100%; }
+#pop:not(.unlit) .leaf .file:hover .tag, .leaf .file:focus-visible .tag { background: var(--lit); color: var(--on-lit); }
+.disc { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--name); box-shadow: inset 0 0 0 .67px rgb(0 0 0 / .14), 0 2px 8px rgb(0 0 0 / .16); color: var(--name-ink); }
+.disc svg { width: 68%; height: 68%; fill: color-mix(in srgb, var(--name-ink) 80%, transparent); }
+#pop.fan .look { left: -4px; right: auto; top: -4px; }
+#pop:not(.unlit) .leaf:hover .look, .leaf:focus-within:has(:focus-visible) .look { opacity: 1; }
+
+/* one line after something was done */
+#pop.note > .body { display: flex; align-items: center; gap: 12px; min-height: 44px; max-width: 420px; padding: 8px 8px 8px 16px; }
+.say:last-child { padding-right: 8px; }
+
+@media (prefers-reduced-motion: reduce) { .item.new .icon { animation: none; } #pop.away { transform: none !important; } }
+
+/* ---------- Windows contrast themes: backgrounds and shadows are dropped there, so the marks and the plate are drawn in system colours. ---------- */
+@media (forced-colors: active) {
+  .to { background: none; }
+  .tag, .disc, #tip { border: 1px solid CanvasText; background: Canvas; }
+  .edge i { box-sizing: border-box; border: 1px solid CanvasText; background: Canvas; }
+  .dot, .divider, .mark.low::before { forced-color-adjust: none; background: CanvasText; }
+}

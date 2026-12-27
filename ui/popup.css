@@ -1,0 +1,21 @@
+/* A popup window is larger than its sheet: the shadow needs room. Same numbers as in windows_ui.rs. */
+html, body { height: 100%; }
+body { position: relative; }
+.sheet.pop { position: absolute; left: 30px; right: 30px; top: 6px; max-height: var(--room, calc(100vh - 50px)); display: flex; flex-direction: column; overflow: hidden; }
+/* overflow: hidden cuts the shadow of nothing: box-shadow lies outside */
+.sheet.pop > main { min-height: 0; padding: 12px; }
+/* The window grows to the left, and the sheet stays where it is on the screen. */
+.sheet.pop.right, .sheet.pop.hung { left: auto; }
+
+/* The clear glass of the Control Center lies in place of the other one: see popup.js. */
+.sheet > .clear { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.sheet > .clear > .glass { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sheet:not(.clearly) > .clear, .sheet.clearly > .glass { display: none; }
+
+/* It grows out of its upper right corner, words and glass together, and goes by fading. The size it starts from is taken
+   back only after the fade. A menu is there at once. */
+.sheet.pop { transform-origin: 100% 0; transition: opacity 150ms linear, transform 180ms var(--ease); }
+.sheet.pop.away { opacity: 0; transform: scale(.96); transition: opacity 110ms linear, transform 0s 120ms; }
+.sheet.pop.menu:not(.away), .sheet.pop.blank { transition: none; }
+.sheet.pop.menu.away { transform: none; }
+@media (prefers-reduced-motion: reduce) { .sheet.pop, .sheet.pop.away { transform: none; transition: none; } }

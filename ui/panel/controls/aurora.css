@@ -1,0 +1,28 @@
+.sheet[data-style="aurora"] { --r-group: 20px; }
+.sheet[data-style="aurora"] .col { gap: 12px; }
+.sheet[data-style="aurora"] .two { gap: 12px; }
+.sheet[data-style="aurora"] .two > .tile { height: 64px; padding-left: 14px; border-radius: 32px; box-shadow: none; }
+.sheet[data-style="aurora"] .tabs { gap: 11px; }
+.sheet[data-style="aurora"] .top { padding: 0 0 0 4px; }
+
+/* The thick bar, also upright in Deck: two layers with the same signs, the upper one cut off at the value. */
+.slider.fill { height: 40px; border-radius: 20px; overflow: hidden; background: var(--track); }
+.layer { position: absolute; inset: 0; display: flex; align-items: center; gap: 9px; padding: 0 14px; font: 600 13px/16px var(--font); }
+.layer .ic:first-child { font-size: 17px; }
+.layer .num { flex: 1; text-align: right; }
+.layer .num + .ic { width: 12px; font-size: 11px; }
+.layer.full { background: #fff; color: #15141a; clip-path: inset(0 calc(100% - var(--p)) 0 0); }
+:root[data-theme="light"] .layer.full { background: #1d1d22; color: #fff; }
+.slider.fill.off .layer.full { background: #b4b4ba; }
+:root[data-theme="light"] .slider.fill.off .layer.full { background: #55555e; }
+.thick { position: relative; }
+.thick .over { position: absolute; right: 0; top: 0; width: 38px; height: 40px; border-radius: 20px; }
+.thick .over:hover { background: rgb(127 127 127 / .22); }
+
+.sheet[data-style="aurora"] .dials .round { width: 44px; height: 44px; }
+.sheet[data-style="aurora"] .dials .round .ic { font-size: 19px; }
+.sheet[data-style="aurora"] .dials .says .cut { display: block; }
+.sheet[data-style="aurora"] .media { padding: 8px 12px 8px 8px; border-radius: 31px; }
+.sheet[data-style="aurora"] .cover { width: 46px; height: 46px; border-radius: 50%; }
+.sheet[data-style="aurora"] .ring { width: 44px; height: 44px; }
+.sheet[data-style="aurora"] .ring::before { -webkit-mask: radial-gradient(circle, #0000 17.6px, #000 18.2px); mask: radial-gradient(circle, #0000 17.6px, #000 18.2px); }

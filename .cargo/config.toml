@@ -1,0 +1,3 @@
+[env]
+# The tests make real windows and undo what was done to all of them; more at once disturb each other.
+RUST_TEST_THREADS = "2"

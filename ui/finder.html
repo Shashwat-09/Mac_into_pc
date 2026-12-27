@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" class="win" data-theme="dark" data-skin="glass" data-white>
+<head>
+<meta charset="utf-8">
+<title>Finder</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="window.css">
+<link rel="stylesheet" href="finder.css">
+<link rel="stylesheet" href="finder/views.css">
+</head>
+<body>
+<div class="frame" id="app">
+  <aside class="wside" id="side" aria-label="Places">
+    <div class="wtop" data-tauri-drag-region>
+      <div class="lights" id="lights" role="group" aria-label="Window">
+        <button type="button" class="red" id="close" aria-label="Close" title="Close"><i class="ic" data-ic="close"></i></button>
+        <button type="button" class="yel" id="minimize" aria-label="Minimize" title="Minimize"><i class="ic" data-ic="minus"></i></button>
+        <button type="button" class="gre" id="zoom" aria-label="Zoom" title="Zoom"><i class="ic" data-ic="zoom"></i></button>
+      </div>
+    </div>
+    <nav class="scroll" aria-label="Places"></nav>
+    <div class="edge" role="separator" aria-orientation="vertical" aria-label="Width of the side" aria-valuemin="150" aria-valuemax="320" aria-valuenow="160" tabindex="0"></div>
+  </aside>
+  <main>
+    <header class="wbar" data-tauri-drag-region>
+      <span id="slot" hidden></span>
+      <div class="pill nav" role="group" aria-label="Back and forward">
+        <button type="button" id="back" aria-label="Back" title="Back"><i class="ic" data-ic="left"></i></button>
+        <hr aria-hidden="true">
+        <button type="button" id="forward" aria-label="Forward" title="Forward"><i class="ic" data-ic="right"></i></button>
+      </div>
+      <span id="mark" aria-hidden="true" data-tauri-drag-region></span>
+      <h1 id="title" class="wtitle cut" data-tauri-drag-region></h1>
+      <span id="wait" class="wait" role="status" aria-label="Loading" hidden></span>
+      <span class="gap" data-tauri-drag-region></span>
+      <div class="pill views" id="views" role="radiogroup" aria-label="View">
+        <button type="button" role="radio" data-view="icons" aria-label="Icons" title="Icons"><i class="ic" data-ic="grid"></i></button>
+        <hr aria-hidden="true">
+        <button type="button" role="radio" data-view="list" aria-label="List" title="List"><i class="ic" data-ic="list"></i></button>
+        <hr aria-hidden="true">
+        <button type="button" role="radio" data-view="columns" aria-label="Columns" title="Columns" data-line="columns"></button>
+        <hr aria-hidden="true">
+        <button type="button" role="radio" data-view="gallery" aria-label="Gallery" title="Gallery" data-line="gallery"></button>
+      </div>
+      <div class="pill one-view"><button type="button" id="view" aria-label="View" title="View" aria-haspopup="menu" aria-expanded="false"></button></div>
+      <div class="pill drop-down"><button type="button" id="sort" aria-label="Group and sort" title="Group and Sort" aria-haspopup="menu" aria-expanded="false" data-line="groups"></button></div>
+      <div class="pill acts">
+        <button type="button" id="share" aria-label="Share" title="Share" aria-haspopup="menu" aria-expanded="false" data-line="send" disabled></button>
+        <button type="button" id="tag" aria-label="Tags" title="Tags" aria-haspopup="menu" aria-expanded="false" data-line="tag" disabled></button>
+        <button type="button" id="more" aria-label="Actions" title="Actions" aria-haspopup="menu" aria-expanded="false"><i class="ic" data-ic="more"></i></button>
+      </div>
+      <div class="pill find" id="find" role="search">
+        <button type="button" id="look" aria-label="Search" title="Search"><i class="ic" data-ic="search"></i></button>
+        <input id="q" type="text" placeholder="Search" aria-label="Search this folder" autocomplete="off" spellcheck="false" maxlength="120" hidden>
+        <button type="button" id="clear" aria-label="Clear search" hidden><i class="ic" data-ic="clear"></i></button>
+      </div>
+    </header>
+    <div class="ftabs" id="tabs" hidden>
+      <div class="tablist" role="tablist" aria-label="Tabs"></div>
+      <button type="button" class="add" aria-label="New tab" title="New Tab"><i class="ic" data-ic="plus"></i></button>
+    </div>
+    <div class="stage">
+      <div id="content"></div>
+      <div id="nothing" role="status" hidden><b></b><span></span><button type="button" class="btn">Try Again</button></div>
+      <p id="say" role="alert" hidden></p>
+    </div>
+    <footer id="foot">
+      <div class="pathbar"><div class="crumbs" role="group" aria-label="Path"></div></div>
+      <div class="status"><span class="facts num" role="status"></span><input type="range" class="range" id="size" min="32" max="128" step="8" aria-label="Icon size"></div>
+    </footer>
+  </main>
+</div>
+<script type="module" src="finder.js"></script>
+</body>
+</html>

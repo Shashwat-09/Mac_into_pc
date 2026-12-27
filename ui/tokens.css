@@ -1,0 +1,71 @@
+/* The Mac look: colours, type and corners. On glass the tone comes from what is behind the sheet (glass.js), elsewhere from the theme. */
+@font-face { font-family: Symbols; src: url(fonts/Symbols.ttf); }
+@font-face { font-family: Inter; font-weight: 400; src: url(fonts/Inter-Regular.ttf); }
+@font-face { font-family: Inter; font-weight: 500; src: url(fonts/Inter-Medium.ttf); }
+@font-face { font-family: Inter; font-weight: 600; src: url(fonts/Inter-SemiBold.ttf); }
+@font-face { font-family: Inter; font-weight: 700; src: url(fonts/Inter-Bold.ttf); }
+:root {
+  --font: "SF Pro Text", "SF Pro", Inter, "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+  --font-display: "SF Pro Display", "SF Pro", Inter, "Segoe UI Variable Display", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+  --tint-rgb: 52 120 246;                /* the accent as chosen: switches, glyphs in a lit circle, slider fills. Set by bridge.js. */
+  --lit-rgb: 48 110 226;                 /* the accent, dark enough for white text (4.5:1): chosen rows, main buttons. Set by bridge.js. */
+  --tint: rgb(var(--tint-rgb)); --lit: rgb(var(--lit-rgb)); --on-lit: #ffffff;
+  --t: 140ms; --ease: cubic-bezier(.2, .8, .2, 1);
+  --r-sheet: 28px; --r-menu: 12px; --r-group: 12px; --r-item: 7px; --r-window: 16px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+  /* system colours, for the small coloured icon squares and status marks */
+  --red: #ff383c; --orange: #ff8d28; --yellow: #ffcc00; --green: #34c759; --mint: #00c8b3; --teal: #00c3d0; --cyan: #00c0e8; --blue: #3478f6;
+  --indigo: #6155f5; --purple: #cb30e0; --pink: #ff2d55; --brown: #ac7f5e; --grey: #8e8e93;
+  --close: #ec7168; --min: #f5c04f; --zoom: #84cc56;   /* the three window buttons, small drops of glass since macOS 27 */
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #ffffff; --ink-2: rgb(255 255 255 / .82); --ink-off: rgb(255 255 255 / .5);
+  --fill: rgb(255 255 255 / .11); --fill-hover: rgb(255 255 255 / .18); --fill-press: rgb(255 255 255 / .27);
+  --track: rgb(255 255 255 / .22); --raised: rgb(255 255 255 / .26);
+  --stroke: rgb(255 255 255 / .14); --sheen: rgb(255 255 255 / .16);
+  --knob: #ffffff; --on-knob: #1d1d1f;
+  --ground: #1e1e1e; --ground-2: #2c2c2c; --side: #2a2a2b;
+  --danger: #ff8f8a; --on-danger: #2a0a09;
+  --shadow: 0 10px 30px -4px rgb(0 0 0 / .42), 0 1px 6px rgb(0 0 0 / .2);
+  --shadow-s: 0 4px 14px -2px rgb(0 0 0 / .26);
+  --red: #ff4245; --orange: #ff9230; --yellow: #ffd600; --green: #30d158; --blue: #3a82f7; --indigo: #6d7cff; --purple: #db34f2; --pink: #ff375f;
+  --close: #f5605f; --min: #fbcf36; --zoom: #63c55d; --drop: 93%;   /* in the dark the drops are nearly even in colour */
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ink: #15141a; --ink-2: rgb(21 20 26 / .78); --ink-off: rgb(21 20 26 / .5);
+  --fill: rgb(255 255 255 / .4); --fill-hover: rgb(255 255 255 / .62); --fill-press: rgb(255 255 255 / .8);
+  --track: rgb(0 0 0 / .13); --raised: rgb(255 255 255 / .9);
+  --stroke: rgb(0 0 0 / .1); --sheen: rgb(255 255 255 / .6);
+  --knob: #ffffff; --on-knob: #1d1d1f;
+  --ground: #ffffff; --ground-2: #f7f7f7; --side: #ededed;
+  --danger: #b3261e; --on-danger: #ffffff;
+  --shadow: 0 10px 30px -4px rgb(0 0 0 / .26), 0 1px 6px rgb(0 0 0 / .1);
+  --shadow-s: 0 4px 14px -2px rgb(0 0 0 / .16);
+}
+:root[data-theme="light"]:is([data-white], [data-skin="solid"]) { --fill: rgb(0 0 0 / .05); --fill-hover: rgb(0 0 0 / .09); --fill-press: rgb(0 0 0 / .15); --track: rgb(0 0 0 / .11); --sheen: transparent; }
+/* more contrast wanted: strong edges, full ink */
+@media (prefers-contrast: more) { :root { --ink-2: var(--ink) !important; --stroke: color-mix(in srgb, var(--ink) 60%, transparent) !important; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; }
+body { font: 13px/16px var(--font); letter-spacing: -.005em; color: var(--ink); overflow: hidden; user-select: none; -webkit-font-smoothing: antialiased; cursor: default; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: default; }
+:focus { outline: none; }
+:focus-visible { outline: 3px solid rgb(var(--tint-rgb) / .6); outline-offset: 1px; }
+.ic { font-family: Symbols, "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-style: normal; font-weight: 400; font-size: 16px; line-height: 1; display: inline-block; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; } }
+
+/* Scroll bars as on a Mac: a thin round bar without arrows, seen only while the pointer is over the list. `scrollbar-width` or
+   `scrollbar-color` other than none would bring back the bars of Windows. */
+::-webkit-scrollbar { width: 9px; height: 9px; background: transparent; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; width: 0; height: 0; background: transparent; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background: transparent content-box; min-height: 28px; min-width: 28px; }
+:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--ink) 34%, transparent); }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: color-mix(in srgb, var(--ink) 56%, transparent); }
+@media (forced-colors: active) { ::-webkit-scrollbar-thumb, :hover::-webkit-scrollbar-thumb { background-color: ButtonText; } }

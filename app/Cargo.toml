@@ -1,0 +1,33 @@
+[package]
+name = "mac_into_pc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+vt-win = { path = "../crates/vt-win" }
+vt-search = { path = "../crates/vt-search" }
+vt-system = { path = "../crates/vt-system" }
+vt-files = { path = "../crates/vt-files" }
+vt-draw = { path = "../crates/vt-draw" }
+percent-encoding = "2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
+windows-core = "0.62.2" # for the code that `implement` of windows writes
+windows = { version = "0.62.2", features = [
+  "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Direct3D_Fxc", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_System_Com", "Win32_System_Registry",
+  "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_Storage_FileSystem", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_SystemInformation", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Shell_PropertiesSystem", "Win32_System_Com_StructuredStorage", "Win32_System_Variant",
+  "UI_Notifications", "UI_Notifications_Management", "Foundation", "Foundation_Collections", "ApplicationModel", "Storage_Streams",
+  "Storage", "System_UserProfile", "Win32_Security_Authentication_Identity", "Win32_System_Power", "Win32_System_RemoteDesktop", "Win32_System_WindowsProgramming", "Win32_System_LibraryLoader", "Win32_System_Ole", "Win32_System_SystemServices", "Win32_System_StationsAndDesktops"
+] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

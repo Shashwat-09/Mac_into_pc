@@ -1,0 +1,7 @@
+/* Small windows: Get Info, copying, replacing, Force Quit, About. Each kind has its own file in small/. */
+.shead { flex: none; position: relative; height: 32px; padding: 9px; display: flex; align-items: flex-start; }
+.shead h1 { position: absolute; left: 76px; right: 76px; top: 8px; margin: 0; font: 700 13px/16px var(--font); text-align: center; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.frame { height: auto; min-height: 100%; display: flex; flex-direction: column; background: var(--g-page); }
+#page { min-height: 0; padding: 0 16px 16px; }
+#page > [role="alert"]:empty { display: none; }
+@media (forced-colors: active) { .shead .lights > * { forced-color-adjust: none; } }

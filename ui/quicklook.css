@@ -1,0 +1,111 @@
+/* Quick look: the file in a frame of glass 4 wide, with a head of 38 (Ref quicklook, quicklook-full). The glass is that of the side
+   of our windows (window.css): the wallpaper shines through. app/src/windows_ui.rs counts the head when it sizes the window. */
+:root { --ring: 3px solid rgb(var(--tint-rgb) / .6); --rim: 4px; --head: 38px; --mark: rgb(48 42 36 / .82); --hole: #e9e4df; --press: rgb(0 0 0 / .075); --press-2: rgb(0 0 0 / .14); --light: rgb(255 255 255 / .75); }
+:root[data-theme="dark"] { --mark: rgb(255 255 255 / .84); --hole: #3a3a3c; --press: rgb(255 255 255 / .14); --press-2: rgb(255 255 255 / .22); --light: rgb(255 255 255 / .24); }
+/* Lighter than a side: here is only one line of words. 4.5:1 with plain black or plain white behind it. */
+:root.win { --g-side: rgb(253 251 249 / .74); }
+:root.win[data-theme="dark"] { --g-side: rgb(40 40 42 / .72); }
+:root.win[data-skin="smoke"] { --g-side: color-mix(in srgb, var(--side) 90%, transparent); }
+:root.win[data-clear] { --g-side: rgb(252 250 248 / .66); } :root.win[data-clear][data-theme="dark"] { --g-side: rgb(34 34 36 / .7); }
+:root.win:is([data-skin="solid"], .away-win:not([data-clear])) { --g-side: color-mix(in srgb, var(--side) 60%, var(--ground)) !important; }
+
+#pane { display: grid; grid-template-rows: var(--head) minmax(0, 1fr); padding: 0 var(--rim) var(--rim); background: linear-gradient(var(--g-side), var(--g-side)), var(--wall, none) var(--wx, 0) var(--wy, 0) / var(--ww, 100%) var(--wh, 100%) no-repeat, var(--side); }
+:root[data-clear] #pane { background: var(--g-side); }
+/* Light falls on the upper edge. */
+#pane::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 1px 0 var(--light), inset 0 0 0 .67px color-mix(in srgb, var(--light) 60%, transparent); }
+:root[data-skin="solid"] #pane::before { display: none; }
+
+/* ---------- head ---------- */
+header { display: flex; align-items: center; min-width: 0; padding: 0 4px; color: var(--mark); }
+.disc { flex: none; position: relative; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: inherit; }
+.disc svg { width: 12px; height: 12px; border-radius: 50%; background: var(--mark); fill: none; stroke: var(--hole); stroke-width: 1.5; stroke-linecap: round; transition: transform var(--t); }
+.disc .solid { fill: var(--hole); stroke: none; }
+.disc:hover svg { background: color-mix(in srgb, var(--mark) 60%, var(--ink)); }
+.disc:active svg { transform: scale(.88); }
+.disc:focus-visible { outline-offset: -1px; }
+#name { display: flex; flex: 1; min-width: 0; margin: 0 12px 0 4px; font: 700 13px/28px var(--font); color: var(--mark); white-space: pre; }
+#name > * { pointer-events: none; }   /* the bar under it moves the window */
+#name > span + span { flex: none; }
+#name .cut { white-space: pre; }   /* the space where the name is split */
+.sign { flex: none; display: grid; place-items: center; width: 32px; height: 26px; margin-right: 7px; border-radius: 8px; color: inherit; transition: background-color var(--t); }
+.sign:hover:not(:disabled) { background: var(--press); }
+.sign:active:not(:disabled) { background: var(--press-2); }
+.sign:disabled { opacity: .4; }
+.sign .ic { font-size: 14px; }
+.sign svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.sign .solid { fill: currentColor; stroke: none; }
+.turned { transform: rotate(180deg); }
+#open { flex: 0 1 auto; min-width: 64px; max-width: 240px; height: 24px; margin-left: 5px; padding: 0 12px; border-radius: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: inherit; background: var(--press); transition: background-color var(--t); }
+#open:hover { background: var(--press-2); }
+#open:disabled { opacity: .5; }
+.away-win header { color: var(--ink-2); }
+@media (max-width: 560px) { .sign { width: 28px; margin-right: 0; } #open { max-width: 150px; } }
+
+#stage { position: relative; min-width: 0; min-height: 0; overflow: clip; border-radius: 12px; background: var(--ground); }
+#stage:focus { outline: none; }   /* only holds the keyboard after a click in a PDF; not a control */
+:root[data-full] #pane, :root:fullscreen #pane { padding: 0; border-radius: 0; } :root[data-full] #stage, :root:fullscreen #stage { border-radius: 0; }
+:root[data-clear] #stage { border-radius: 5px; }
+#oops { position: absolute; top: 48px; right: 12px; max-width: min(360px, calc(100% - 24px)); z-index: 2; background: var(--ground-2); box-shadow: inset 3px 0 0 var(--danger), var(--shadow); }
+#oops:empty { display: none; }
+
+/* ---------- picture: the checks belong to the <img> itself, so they only show where it is transparent ---------- */
+.view { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: inherit; touch-action: none; }
+.view.big { cursor: grab; }
+.view.drag { cursor: grabbing; }
+.view img { --k: 1; flex: none; max-width: none; -webkit-user-drag: none; will-change: transform; background: repeating-conic-gradient(var(--fill) 0 25%, transparent 0 50%) 0 0 / calc(20px / var(--k)) calc(20px / var(--k)); }
+/* Its size, while the pointer is over the picture. Dark enough for white words on any picture. */
+#facts { position: absolute; left: 50%; bottom: 16px; margin: 0; padding: 4px 11px; border-radius: 12px; transform: translateX(-50%); background: rgb(0 0 0 / .72); color: #fff; font-size: 11px; line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0; transition: opacity var(--t); }
+#stage:hover + #facts { opacity: 1; }
+
+video { border-radius: inherit; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+iframe { border-radius: inherit; position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+/* ---------- text and tables ---------- */
+.pane { position: absolute; inset: 0; overflow: auto; user-select: text; cursor: auto; }
+.pane:focus-visible { outline-offset: -3px; }
+.pane ::selection { background: var(--lit); color: var(--on-lit); }
+pre { max-width: 100ch; margin: 0 auto; padding: 16px 20px 22px; font: 12px/1.6 "SF Mono", "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; cursor: text; }
+table { min-width: 100%; border-spacing: 0; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 12px; border: solid var(--stroke); border-width: 0 1px 1px 0; text-align: left; vertical-align: top; white-space: pre-wrap; overflow-wrap: break-word; max-width: 360px; cursor: text; }
+:is(th, td):last-child { border-right: 0; }
+:is(th, td):first-child { padding-left: 20px; }
+th { position: sticky; top: 0; font-weight: 600; background: var(--ground); }
+tbody tr:hover { background: var(--fill); }
+.right { text-align: right; }
+.more { margin: 0; padding: 12px 24px 18px; font-size: 12px; }
+pre + .more { max-width: 100ch; margin: 0 auto; }
+
+/* ---------- folder, sound, anything else, and the note when nothing can be shown ---------- */
+.card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; padding: 24px; overflow: auto; text-align: center; }
+.card > * { flex: none; }
+.card h2 { margin: 0; max-width: min(520px, 100%); font: 700 22px/27px var(--font-display); letter-spacing: -.018em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; unicode-bidi: isolate; user-select: text; }
+.card p { margin: 3px 0 0; max-width: 420px; }
+.card p + .btn { margin-top: 14px; }
+/* A file or a folder: a large icon at the left, the name and what is known at the right, as on the Mac. */
+.card.about { display: grid; grid-template-columns: auto fit-content(330px); align-content: safe center; justify-content: center; align-items: center; column-gap: 36px; text-align: left; }
+.about .art, .about .glyph { grid-row: 1 / 3; }
+.about h2 { align-self: end; }
+.about .facts { align-self: start; }
+.art { width: 200px; height: 200px; object-fit: contain; }
+.glyph { display: grid; place-items: center; width: 160px; height: 160px; border-radius: 36px; background: var(--ground-2); box-shadow: inset 0 0 0 .5px var(--stroke); color: var(--ink-2); font-size: 68px; }
+.glyph.small { width: 72px; height: 72px; margin-bottom: 14px; font-size: 30px; border-radius: 17px; }
+.facts { margin: 6px 0 0; }
+.facts div { display: flex; gap: 6px; line-height: 20px; }
+.facts dt { flex: none; color: var(--ink-2); } .facts dt::after { content: ":"; }
+.facts dd { margin: 0; min-width: 0; }
+@media (max-width: 560px) { .art { width: 128px; height: 128px; } .glyph:not(.small) { width: 120px; height: 120px; } .card.about { column-gap: 22px; } }
+
+/* ---------- sound ---------- */
+.cover { position: relative; display: grid; place-items: center; width: 220px; height: 220px; margin-bottom: 18px; border-radius: 16px; overflow: hidden; font-size: 84px; color: #fff; background: linear-gradient(150deg, #fb6a80, #e0314f); box-shadow: var(--shadow-s); }
+.cover .ic { font-size: inherit; }
+.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.player { display: flex; align-items: center; gap: 10px; width: min(440px, 100%); margin-top: 18px; padding: 8px 16px 8px 8px; border-radius: 26px; background: var(--ground-2); box-shadow: inset 0 0 0 .5px var(--stroke); }
+.time { min-width: 32px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.seek + .time { text-align: left; }
+.seek { position: relative; flex: 1; display: grid; align-items: center; height: 28px; border-radius: 8px; }
+.seek .line { display: block; min-height: 0; padding: 0; }
+.seek .line::after { opacity: 1; }
+.seek input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+.seek input::-webkit-slider-thumb { width: 20px; height: 28px; }
+.seek:has(:focus-visible) { outline: var(--ring); outline-offset: 1px; }
+@media (forced-colors: active) { body { background: Canvas; } header { border-bottom: 1px solid ButtonBorder; } #open { border: 1px solid ButtonBorder; } .disc svg { forced-color-adjust: none; background: ButtonText; stroke: ButtonFace; } .disc .solid { fill: ButtonFace; } }

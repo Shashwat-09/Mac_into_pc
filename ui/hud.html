@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mac_into_pc volume</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="hud.css">
+</head>
+<body>
+<div class="sheet hud away" id="sheet">
+  <span id="sign" aria-hidden="true">
+    <svg viewBox="0 0 34 24" width="34" height="24">
+      <mask id="gap" maskUnits="userSpaceOnUse" x="-4" y="-4" width="42" height="32"><rect x="-4" y="-4" width="42" height="32" fill="#fff"/><path d="M1.2 2.4 19.6 21.6" stroke="#000" stroke-width="6.4"/></mask>
+      <path class="horn" d="M1 9.4q0-1.2 1.2-1.2h3.6l6.4-5.6q1.5-1.2 1.5.6v17.6q0 1.8-1.5.6l-6.4-5.6h-3.6q-1.2 0-1.2-1.2z"/>
+      <path class="w1" d="M18.6 8.4a6 6 0 0 1 0 7.2"/><path class="w2" d="M22.6 5.4a10.5 10.5 0 0 1 0 13.2"/><path class="w3" d="M26.6 2.6a15 15 0 0 1 0 18.8"/>
+      <path class="slash" d="M1.2 2.4 19.6 21.6"/>
+    </svg>
+    <i class="ic" id="sun"></i>
+  </span>
+  <div class="level" id="level"></div>
+  <b class="cut" id="none" aria-hidden="true">No sound output</b>
+  <p class="sr" id="said" role="status"></p>
+</div>
+<script type="module" src="hud.js"></script>
+</body>
+</html>

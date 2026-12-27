@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" class="win" data-theme="dark" data-skin="glass" data-white>
+<head>
+<meta charset="utf-8">
+<title>Quick look</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="window.css">
+<link rel="stylesheet" href="quicklook.css">
+<script type="module" src="quicklook.js"></script>
+</head>
+<body>
+<div class="frame" id="pane">
+<header data-tauri-drag-region>
+  <button id="close" class="disc" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 13 13" aria-hidden="true"><path d="M4.4 4.4l4.2 4.2M8.600 4.400L4.400 8.600"/></svg></button>
+  <button id="full" class="disc" aria-label="Full screen" title="Full Screen"><svg viewBox="0 0 13 13" aria-hidden="true"><path class="solid" d="M3.900 7.900V4.500q0-.6.6-.6H7.900zM9.100 5.100V8.500q0 .6-.6.6H5.100z"/></svg></button>
+  <h1 id="name" data-tauri-drag-region></h1>
+  <button id="prev" class="sign" aria-label="Previous in the folder" title="Previous (left arrow)" disabled><i class="ic turned" data-ic="right"></i></button>
+  <button id="next" class="sign" aria-label="Next in the folder" title="Next (right arrow)" disabled><i class="ic" data-ic="right"></i></button>
+  <button id="rotate" class="sign" aria-label="Rotate left" title="Rotate Left (Ctrl+L). The file stays as it is." hidden><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="6.200" width="10.300" height="10.300" rx="2"/><path d="M10 3.200h2.300q3.200 0 3.200 3.200v.7"/><path class="solid" d="M10.600.700v5L7.500 3.200z"/></svg></button>
+  <button id="reveal" class="sign" aria-label="Show in folder" title="Show in Folder"><i class="ic" data-ic="folder"></i></button>
+  <button id="open" title="Open (Enter)">Open</button>
+</header>
+<main id="stage" tabindex="-1"></main>
+<p id="facts" role="status" hidden></p>
+<p id="oops" class="oops" role="alert"></p>
+</div>
+</body>
+</html>

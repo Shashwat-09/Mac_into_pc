@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "All Mac_into_pc windows: they listen to events and the quick look and settings headers move their window. App commands need no permission.",
+  "windows": ["*"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:window:allow-start-dragging"]
+}

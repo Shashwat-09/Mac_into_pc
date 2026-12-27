@@ -1,0 +1,34 @@
+/* The options of one widget (options.js): glass beside its card, under the menus (20) of the page. --gx, --gy: see gallery.css. */
+.w-opts { --pane: color-mix(in srgb, var(--ground-2) 86%, transparent); position: fixed; left: 0; top: 0; z-index: 19; display: flex; flex-direction: column; width: min(300px, calc(100vw - 16px)); max-height: calc(100vh - 16px); border-radius: 18px; outline: 0;
+  background: linear-gradient(var(--pane), var(--pane)), var(--paper, none) var(--gx, 0) var(--gy, 0) / 100vw 100vh no-repeat, var(--ground-2); box-shadow: 0 0 0 .5px rgb(0 0 0 / .26), inset 0 0 0 .5px var(--sheen), var(--shadow); }
+:root[data-theme="dark"] .w-opts { --fill-press: rgb(255 255 255 / .15); }
+:root[data-theme="light"] .w-opts { --fill: rgb(0 0 0 / .05); --fill-hover: rgb(0 0 0 / .08); --fill-press: rgb(0 0 0 / .14); }
+:root[data-skin="solid"] .w-opts { background: var(--ground-2); }
+.w-opts h2 { flex: none; margin: 0; padding: 13px 16px 7px; font: 600 13px/16px var(--font); }
+.w-opts-rows { flex: 1 1 auto; min-height: 0; padding: 4px 16px; }
+.w-opt { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 4px 12px; padding: 5px 0; }
+.w-opt > label { line-height: 28px; }
+.w-opt > .switch { justify-self: end; margin: 4px 0; }
+.w-opts .field { width: 100%; border-radius: 9px; padding: 0 10px; }
+.w-pick { justify-self: end; display: flex; align-items: center; gap: 8px; max-width: 100%; height: 28px; padding: 0 9px 0 12px; border-radius: 9px; background: var(--fill-hover); font-weight: 500; }
+.w-pick:hover { background: var(--fill-press); } .w-pick .ic { flex: none; font-size: 9px; }
+.w-opt-side { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; color: var(--ink-2); } .w-opt-side .btn { flex: none; color: var(--ink); } .w-opts .btn:disabled { opacity: .5; }
+.w-opt-many { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 6px; padding-bottom: 5px; } .w-opt-many legend { padding: 0; line-height: 24px; }
+.w-city { min-width: 0; }
+.w-city { position: relative; } .w-city > .w-dots, .w-city:has(> .w-eye) > .field { padding-right: 34px; }
+.w-eye { position: absolute; right: 3px; top: 2px; display: grid; place-items: center; width: 28px; height: 24px; border-radius: 7px; color: var(--ink-2); } .w-eye .ic { font-size: 14px; } .w-eye:hover { background: var(--fill); } .w-eye[aria-pressed="true"] { background: var(--fill-press); color: var(--ink); }
+.w-chosen { display: grid; gap: 3px; } .w-one { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 2px 4px 2px 10px; border-radius: 9px; background: var(--fill); touch-action: none; }
+.w-words { flex: 1; min-width: 0; display: grid; } :is(.w-words, .w-place) > bdi { justify-self: start; max-width: 100%; } .w-words .cap:empty { display: none; }
+.w-x { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 14px; color: var(--ink-2); } .w-x .ic { font-size: 10px; } .w-x:hover { background: var(--fill-hover); color: var(--ink); }
+.w-chosen.moves > .w-one { transition: transform 140ms var(--ease); } .w-chosen.moves > .held { z-index: 1; position: relative; transition: none; background: var(--ground-2); box-shadow: 0 0 0 .5px var(--stroke), var(--shadow-s); }
+.w-found { margin-top: 4px; padding: 4px; max-height: 158px; overflow: hidden auto; border-radius: 10px; background: var(--ground-2); box-shadow: inset 0 0 0 .5px var(--stroke), var(--shadow-s); }
+.w-place { display: grid; padding: 4px 8px; border-radius: 7px; } .w-place .cap { color: var(--ink-2); }
+.w-place:hover { background: var(--fill-hover); } .w-place[aria-selected="true"] { background: var(--lit); color: var(--on-lit); } .w-place[aria-selected="true"] .cap { color: inherit; }
+.w-dots { -webkit-text-security: disc; }
+.w-note { margin: 4px 2px 0; font-size: 11px; line-height: 14px; color: var(--ink-2); }
+.w-opts > .oops { flex: none; margin: 4px 16px 0; }
+.w-opts-foot { flex: none; display: flex; justify-content: flex-end; padding: 9px 16px 14px; }
+/* A page without styles for the menus of the Finder (Notification Center) gets these; the desktop's own are stronger. */
+:where(.pop-menu) { position: fixed; z-index: 20; min-width: 160px; padding: 5px; overflow: hidden auto; border-radius: var(--r-menu); background: var(--ground-2); box-shadow: 0 0 0 .5px rgb(0 0 0 / .26), var(--shadow); }
+@media (prefers-reduced-transparency: reduce) { .w-opts { background: var(--ground-2) !important; } }
+@media (forced-colors: active) { .w-opts { background: Canvas !important; border: 1px solid CanvasText; } .w-pick, .w-found, .w-one { border: 1px solid ButtonBorder; } .w-place[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }

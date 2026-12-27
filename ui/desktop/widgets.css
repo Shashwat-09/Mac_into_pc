@@ -1,0 +1,32 @@
+/* The widgets on the desktop. The cards themselves: ui/widgets/kit.css. The layer takes no clicks beside them, except while editing. */
+#widgets { position: fixed; inset: 0; pointer-events: none; touch-action: none; outline: none; }
+.d-box { position: absolute; pointer-events: auto; border-radius: 24px; outline: none; }
+#widgets .w { transition: filter 260ms linear, scale 160ms var(--ease); }
+/* Not on the way to grey: the ground changes at once, and the wallpaper on it would flash in its colours. */
+#widgets .w.mono { transition: scale 160ms var(--ease); }
+/* `fixed` counts from the card as soon as one above it is moved by a transform: so the wallpaper is laid from its corner. */
+#widgets .w.mono { background-attachment: scroll; background-position: 0 0, var(--x, 0) var(--y, 0); }
+.d-box:focus-visible > .w { outline: 2px solid #fff; outline-offset: 1px; } .d-box:focus-visible { box-shadow: 0 0 0 4.5px rgb(0 0 0 / .5); }
+/* held by the pointer */
+.d-box.lifted { z-index: 2; }
+#widgets .lifted > .w { scale: 1.03; box-shadow: 0 18px 40px -6px rgb(0 0 0 / .5), 0 2px 10px rgb(0 0 0 / .26), inset 0 0 0 .5px var(--w-line); }
+.lifted > .d-minus { visibility: hidden; } #widgets .lifted button:active { opacity: 1; }
+/* where it will land: light with a dark rim, so that it shows on every wallpaper */
+.d-spot { position: absolute; left: 0; top: 0; border-radius: 24px; background: rgb(255 255 255 / .16); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .9), 0 0 0 1px rgb(0 0 0 / .38), inset 0 0 0 3px rgb(0 0 0 / .2); pointer-events: none; transition: transform 110ms var(--ease); }
+
+/* ---------- editing ---------- */
+#wall { position: fixed; inset: 0; background: #1c1c1e center / cover; }
+#gallery { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+.editing #widgets { pointer-events: auto; }
+.editing :is(#icons, #more) { opacity: 0; } .d-box.under { display: none; }
+:is(#icons, #more) { transition: opacity 200ms linear; }
+.editing #say { z-index: 30; bottom: auto; top: calc(var(--top) + 18px); }
+.d-minus { display: none; position: absolute; left: -7px; top: -7px; width: 22px; height: 22px; border-radius: 11px; place-items: center; background: #e9e9ec; box-shadow: 0 1px 4px rgb(0 0 0 / .4), 0 0 0 .5px rgb(0 0 0 / .3); }
+.editing .d-minus { display: grid; }
+.d-minus::before { content: ""; width: 10px; height: 2px; border-radius: 1px; background: #1d1d1f; } .d-minus::after { content: ""; position: absolute; inset: -3px; border-radius: 14px; }
+.d-minus:hover { background: #fff; } .d-minus:active { background: #cfcfd4; }
+.d-minus:focus-visible { outline: 3px solid rgb(var(--tint-rgb)); outline-offset: 1px; }
+@media (forced-colors: active) {
+  .d-spot { border: 2px dashed Highlight; } .d-box:focus-visible > .w { outline-color: Highlight; }
+  .d-minus { background: ButtonFace; border: 1px solid ButtonBorder; } .d-minus::before { forced-color-adjust: none; background: ButtonText; }
+}

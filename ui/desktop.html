@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-skin="glass">
+<head>
+<meta charset="utf-8">
+<title>Desktop</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="desktop.css">
+<link rel="stylesheet" href="widgets/all.css">
+<link rel="stylesheet" href="desktop/widgets.css">
+</head>
+<body>
+<div id="wall" hidden></div>
+<main id="icons" role="listbox" aria-label="Desktop" aria-multiselectable="true" tabindex="0"></main>
+<button type="button" id="more" class="d-cell" hidden><span class="d-pic"><i></i><i></i><i></i></span><span class="d-name"><span></span></span></button>
+<section id="widgets" aria-label="Widgets" tabindex="-1" hidden></section>
+<div id="gallery"></div>
+<section id="options" class="info" role="dialog" aria-label="View options" hidden>
+  <div class="ihead"><button type="button" class="x" aria-label="Close view options" title="Close"><i class="ic" data-ic="close"></i></button><b>Desktop</b></div>
+  <div class="opts">
+    <label for="size">Icon size:</label><span id="said" class="num"></span>
+    <input id="size" type="range" min="32" max="128" step="8">
+    <span id="sorted">Sort by:</span><button type="button" id="sort" class="pick" aria-haspopup="menu" aria-expanded="false" aria-labelledby="sorted sort"><span></span><i class="ic" data-ic="chevron"></i></button>
+  </div>
+</section>
+<p id="say" role="alert" hidden></p>
+<script type="module" src="desktop.js"></script>
+</body>
+</html>

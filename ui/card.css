@@ -1,0 +1,35 @@
+/* The preview in the corner: the picture in a thin frame. Its window is larger, for the shadow. All sizes also stand in app/src/shots.rs. */
+body { position: relative; }
+.sheet.card { position: absolute; right: 30px; bottom: 44px; width: 232px; padding: 4px; border-radius: 12px; }
+.card.away { transform: translateX(10px); }
+
+.frame { position: relative; height: clamp(56px, calc(224px * var(--h, 9) / var(--w, 16)), 168px); border-radius: 8px; overflow: hidden; background: var(--track); }
+#open { display: block; width: 100%; height: 100%; border-radius: inherit; }
+#open:focus-visible { outline-offset: -2px; }
+#picture { display: block; width: 100%; height: 100%; object-fit: scale-down; }
+/* A screenshot of a dark window on dark glass still has an edge. */
+.frame::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .67px var(--stroke); pointer-events: none; }
+.frame .oops { position: absolute; left: 6px; right: 6px; bottom: 6px; background: var(--ground); }
+
+/* The picture says itself that it was taken: only what cannot be seen is written on it. */
+#words { position: absolute; left: 12px; bottom: 12px; height: 24px; padding: 0 10px; border-radius: 12px; line-height: 24px; font-size: 12px; font-weight: 600; background: rgb(28 28 30 / .82); color: #fff; pointer-events: none; }
+#words.quiet { clip-path: inset(50%); }
+
+/* On the picture, and only while the mouse or the keyboard is here. */
+.tools { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; opacity: 0; transition: opacity var(--t); }
+.card:is(:hover, :focus-within, .words) .tools { opacity: 1; }
+@media (hover: none) { .tools { opacity: 1; } }
+.tools button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgb(28 28 30 / .82); color: #fff; box-shadow: 0 0 0 .67px rgb(255 255 255 / .25); }
+.tools button[hidden] { display: none; }
+.tools button:hover { background: rgb(72 72 76 / .92); } .tools button:active { background: rgb(100 100 104 / .95); }
+.tools .ic { font-size: 14px; }
+#close .ic { font-size: 9px; } /* the cross fills its square, the others do not */
+
+/* No picture: what went wrong. */
+.card.words { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 8px 12px 8px 14px; }
+.card.words .frame { display: none; }
+.card.words :is(#words, .tools) { position: static; }
+.card.words #words { flex: 1; min-width: 0; height: auto; padding: 0; border-radius: 0; line-height: 16px; font-size: 13px; font-weight: 400; background: none; color: inherit; }
+.card.words .tools button { background: var(--fill, var(--track)); color: inherit; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .card.away { transform: none; } }
+@media (forced-colors: active) { .tools button, #words { background: ButtonFace; color: ButtonText; } }

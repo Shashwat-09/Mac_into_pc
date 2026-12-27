@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="popup.css">
+<link rel="stylesheet" href="search.css">
+<link rel="stylesheet" href="spot.css">
+</head>
+<body>
+<div class="sheet pop loose" id="sheet"><main>
+  <div id="ask" class="cell sheeted">
+    <i class="ic" id="sign" data-ic="search"></i>
+    <span id="only" class="only" hidden></span>
+    <input id="q" type="text" role="combobox" aria-label="Search" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="list"
+      placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
+    <div id="kinds" class="kinds" role="group" aria-label="Search only in"></div>
+  </div>
+  <section id="found" class="cell sheeted" aria-label="Results" hidden>
+    <div id="caps" role="group" aria-label="Show only" hidden></div>
+    <div id="rows" hidden>
+      <div id="list" class="scroll" role="listbox" aria-label="Results" tabindex="-1"></div>
+      <div id="do" role="toolbar" hidden></div>
+    </div>
+    <p id="none" class="none" aria-hidden="true" hidden></p>
+    <p id="oops" class="oops" role="alert" hidden></p>
+  </section>
+</main></div>
+<div id="say" class="sr" role="status"></div>
+<script type="module" src="search.js"></script>
+</body>
+</html>

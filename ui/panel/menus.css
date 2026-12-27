@@ -1,0 +1,43 @@
+/* Menus: DESIGN.md, "Menu bar and menus". Glass and colours come from kit.css. */
+.sheet.pop.menu > main { padding: 5px; }
+.measure { position: absolute; left: 0; top: 0; width: max-content; visibility: hidden; }
+.lines-of { letter-spacing: -.02em; }
+.lines-of .row { letter-spacing: inherit; height: 24px; padding: 0 13px 0 11px; gap: 7.5px; }
+.lines-of .row > svg { flex: none; width: 18px; height: 16px; }
+/* White on dark looks bolder than it is. */
+:root[data-theme="dark"] .lines-of .row { font-weight: 400; }
+.lines-of .row > .ic:not(.tick) { font-size: 14px; width: 18px; text-align: center; }
+.lines-of.slim .row > svg:first-child { margin: 0 -3.5px; }
+.lines-of .end { padding-left: 22px; color: var(--ink-2); }
+.lines-of .end .ic { font-size: 11px; color: var(--ink); -webkit-text-stroke: .4px; }
+.lines-of .row[aria-disabled="true"] > .end, .lines-of .row[aria-disabled="true"] .ic { color: inherit; }
+.lines-of .rule { margin: 5px 11px; background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.lines-of .cap { padding: 4px 10px 3px; font-weight: 600; }
+/* One line of the menu can carry a check mark: all others begin behind its place. */
+.lines-of.ticks .row { padding-left: 24px; }
+.lines-of.ticks .row > .tick { width: 14px; margin: 0 -3px 0 -18px; font-size: 11px; -webkit-text-stroke: .5px; background: none; }
+/* While the keys choose, the row under the resting pointer is not marked. */
+.menu .by-keys button.row:hover:not(:focus):not([aria-disabled="true"]) { background: none; color: inherit; }
+.menu .by-keys button.row:hover:not(:focus) > .end { color: var(--ink-2); }
+/* The line whose second menu is open, while the pointer is in there: grey. */
+.menu .lines-of .row.open:not(:hover, :focus) { background: color-mix(in srgb, var(--ink) 11%, transparent); }
+.menu .lines-of .row:is(:hover, :focus-visible):not([aria-disabled="true"]) > .end .ic { color: inherit; }
+.menu .lines-of.by-keys .row.open:not(:focus) > .end .ic { color: var(--ink); }
+
+/* A question or a card in the place of a menu: the same sheet as the alerts (tile.css). */
+.card-of { display: grid; gap: 10px; padding: 4px; }
+.card-of > b { padding: 6px 6px 0; font-weight: 700; }
+.card-of .two { margin-top: 5px; }
+.card-of .btn.main { font-weight: 600; }
+.keys, .keys dd { margin: 0; }
+.keys dd { margin-left: auto; }
+
+/* the menu of the app: its volume, and what it is */
+.app-volume { display: grid; gap: 1px; padding: 3px 10px 4px; }
+.app-volume > .cap { padding: 0; }
+.app-volume .line > .round { width: 24px; height: 24px; }
+.lines-of.ticks .app-volume { padding-left: 24px; }
+.about { display: grid; justify-items: center; gap: 4px; padding: 12px 8px 10px; text-align: center; }
+.about img { width: 64px; height: 64px; margin-bottom: 8px; object-fit: contain; }
+.about h1 { margin: 0; font: 700 15px/20px var(--font-display); max-width: 100%; }
+.about p { margin: 0; max-width: 100%; overflow-wrap: anywhere; }

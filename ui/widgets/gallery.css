@@ -1,0 +1,77 @@
+/* The widget gallery (gallery.js). It lies over the desktop but under its menus and its line for errors, and lets the pointer through beside its pieces. */
+.gal { --aside: 358px; position: absolute; inset: 0; z-index: 12; overflow: hidden; }
+.gal-sheet, .gal-col { position: absolute; pointer-events: auto; outline: 0; }
+/* Nothing of ours lies behind: the blurred copy of the wallpaper is laid in, at its own place on the screen (--gx, --gy from gallery.js). */
+.gal-sheet { --pane: color-mix(in srgb, #f7f7f7 62%, transparent); --ink-2: color-mix(in srgb, var(--ink) 88%, transparent); --line: rgb(0 0 0 / .1); --fill: rgb(255 255 255 / .34); --fill-hover: rgb(0 0 0 / .09);
+  left: 0; right: var(--aside); bottom: 0; margin: 0 auto; width: min(1028px, 100% - var(--aside) - 32px); height: min(552px, 66vh, 100vh - var(--top, 0px) - 24px); border-radius: 18px 18px 0 0; overflow: hidden;
+  background: linear-gradient(var(--pane), var(--pane)), var(--paper, none) var(--gx, 0) var(--gy, 0) / 100vw 100vh no-repeat, var(--ground-2); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), 0 0 0 .5px rgb(0 0 0 / .2), var(--shadow);
+  display: grid; grid-template: minmax(0, 1fr) 58px / 240px minmax(0, 1fr); transition: opacity 140ms linear; }
+:root[data-theme="dark"] .gal-sheet { --pane: color-mix(in srgb, #2a2a2c 70%, transparent); --line: rgb(255 255 255 / .13); --fill: rgb(255 255 255 / .1); --fill-hover: rgb(255 255 255 / .15); --ink-2: rgb(255 255 255 / .93); box-shadow: inset 0 1px 0 rgb(255 255 255 / .24), 0 0 0 .5px rgb(0 0 0 / .4), var(--shadow); }
+:root[data-skin="solid"] .gal-sheet { background: var(--ground-2); }
+.gal.off .gal-sheet { opacity: .4; }
+@media (max-width: 900px) { .gal-sheet { grid-template-columns: 200px minmax(0, 1fr); } }
+
+/* ---------- search and kinds ---------- */
+.gal-left { display: flex; flex-direction: column; min-height: 0; box-shadow: inset -1px 0 0 var(--line); }
+.gal-find { position: relative; flex: none; display: block; margin: 19px 18px 8px 19px; }
+.gal-find .ic { position: absolute; left: 10px; top: 7.5px; font-size: 13px; color: var(--ink-2); pointer-events: none; }
+.gal-find .field { width: 100%; padding: 0 10px 0 29px; }
+.gal-list { flex: 1; min-height: 0; padding: 0 12px 4px; display: flex; flex-direction: column; }
+.gal-row { flex: none; display: flex; align-items: center; gap: 7px; width: 100%; height: 40px; padding: 0 9px; border-radius: 10px; font-weight: 500; text-align: left; }
+.gal-row:hover { background: color-mix(in srgb, var(--fill-hover) 50%, transparent); } .gal-row[aria-selected="true"] { background: var(--fill-hover); }
+.gal-row:focus-visible { outline-offset: -2px; }
+/* our own small tiles, one colour for each kind */
+.gal-chip { --c: #7b7b82; flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; color: #fff; background: linear-gradient(color-mix(in oklab, var(--c) 82%, white), var(--c)); box-shadow: 0 1px 2px rgb(0 0 0 / .22), inset 0 0 0 .5px rgb(255 255 255 / .25); }
+.gal-chip:is([data-kind="batteries"], [data-kind="rates"]) { --c: #2ea44f; } .gal-chip:is([data-kind="calendar"], [data-kind="events"]) { --c: #e2443b; } .gal-chip:is([data-kind="clock"], [data-kind="system"]) { --c: #2b2b2f; }
+.gal-chip[data-kind="world"] { --c: #d9731c; } .gal-chip:is([data-kind="files"], [data-kind="weather"]) { --c: #2f7fe8; } .gal-chip[data-kind="music"] { --c: #e8385a; } .gal-chip[data-kind="notes"] { --c: #d49a10; }
+.gal-chip[data-kind="photos"] { --c: #1593a5; } .gal-chip[data-kind="reminders"] { --c: #3478f6; } .gal-chip[data-kind="screen"] { --c: #5a55d6; } .gal-chip[data-kind="shortcuts"] { --c: #a03fc4; }
+
+/* ---------- foot ---------- */
+.gal-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 20px; }
+.gal-hint { flex: 1; min-width: 0; margin: 0; font-weight: 600; }
+.gal-foot .btn { min-width: 85px; }
+
+/* ---------- previews: three beside each other, each with its name and a sentence ---------- */
+.gal-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); align-content: start; row-gap: 45px; padding: 50px 13px 34px 9px; scroll-padding: 40px; mask: linear-gradient(#000 calc(100% - 34px), #0000); }
+.gal-cell { position: relative; display: grid; justify-items: center; align-content: start; min-width: 0; outline: 0; text-align: center; touch-action: pan-y; }
+.gal-stage { display: grid; place-items: center; height: 194px; margin-bottom: 21px; }
+.gal-cell b { font: 700 12px/17px var(--font); } .gal-cell p { margin: 0; max-width: 176px; font-size: 11px; line-height: 14px; color: var(--ink-2); }
+.gal-slot { position: relative; width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px); border-radius: calc(24px * var(--k)); }
+.gal-slot:not(:has(.w)) { background: var(--fill); }
+.gal-slot > .w { position: absolute; left: 0; top: 0; transform: scale(var(--k)); transform-origin: 0 0; }
+.gal-slot.out, .gal-item.out { background: rgb(128 128 134 / .2); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 46%, transparent); }
+.gal-item.out { background: rgb(255 255 255 / .16); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .9), 0 0 0 1px rgb(0 0 0 / .38), inset 0 0 0 3px rgb(0 0 0 / .2); }
+.gal-cell:focus-visible .gal-slot { outline: 3px solid var(--tint); outline-offset: 3px; }
+.gal-plus, .gal-minus { position: absolute; left: -8px; top: -8px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+.gal-plus { background: #1f8a3b; color: #fff; opacity: 0; transform: scale(.7); transition: opacity 110ms linear, transform 140ms var(--ease); }
+.gal-plus .ic, .gal-minus .ic { font-size: 11px; }
+:is(.gal-cell:hover, .gal-cell:focus-visible) .gal-plus { opacity: 1; transform: none; } .gal.drag .gal-plus { opacity: 0; }
+@media (hover: none) { .gal-plus { opacity: 1; transform: none; } }
+.gal.drag, .gal.drag * { cursor: grabbing; }
+.gal-none { grid-column: 1 / -1; margin: 130px auto; padding: 20px; color: var(--ink-2); text-align: center; overflow-wrap: anywhere; }
+
+/* ---------- the card in the hand ---------- */
+.gal-fly { position: absolute; left: 0; top: 0; z-index: 2; transform-origin: 0 0; border-radius: 24px; box-shadow: 0 18px 40px -8px rgb(0 0 0 / .5); }
+
+/* ---------- Notification Center: its widgets at the right edge, straight on the wallpaper ---------- */
+.gal-col { right: 0; top: var(--top, 0px); bottom: 0; width: var(--aside); display: flex; flex-direction: column; }
+.gal-scroll { flex: 1; min-height: 0; padding: 14px 14px 12px 0; }
+.gal-stack { position: relative; }
+.gal-item { position: absolute; left: 0; top: 0; border-radius: 24px; outline: 0; touch-action: pan-x; transition: transform 200ms var(--ease); }
+.gal-item:focus-visible { outline: 2px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 4.5px rgb(0 0 0 / .5); }
+.gal-item.out > .gal-minus { visibility: hidden; }
+.gal-minus { left: 0; background: #e9e9ec; color: #1d1d1f; } .gal-minus:hover { background: #fff; }
+.gal-minus::before { content: ""; position: absolute; inset: -4px; }
+.gal-minus:focus-visible { outline: 3px solid var(--tint); outline-offset: 1px; }
+/* The shadow is the one of the names on the desktop (desktop.css), as dense as the wallpaper needs it. */
+.gal-empty { --s: 0 .5px 4px rgb(0 0 0 / calc(var(--halo, 1) * .8)); display: grid; justify-items: center; gap: 12px; width: 250px; margin: 140px auto 0; color: #fff; font-weight: 600; text-align: center; text-shadow: 0 1px 2px rgb(0 0 0 / .45), var(--s), var(--s), var(--s), var(--s), var(--s), var(--s); }
+.gal-empty svg { filter: drop-shadow(0 1px 2px rgb(0 0 0 / .5)); }
+.gal-bye { flex: none; align-self: center; height: 24px; margin: 0 14px 20px 0; padding: 0 11px; border-radius: 12px; background: rgb(240 240 244 / .74); color: #1d1d1f; font: 500 11px/24px var(--font); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .5), 0 1px 4px rgb(0 0 0 / .14); }
+.gal-bye:hover { background: rgb(250 250 252 / .9); } .gal-bye:active { background: #dcdce0; }
+
+@media (prefers-reduced-transparency: reduce) { .gal-sheet { background: var(--ground-2) !important; } .gal-bye { background: #f0f0f4; } }
+@media (forced-colors: active) {
+  .gal-sheet { background: Canvas !important; border: 1px solid CanvasText; } .gal-plus, .gal-minus, .gal-bye { border: 1px solid ButtonBorder; } .gal-slot.out, .gal-item.out { border: 2px dashed Highlight; }
+  .gal-row[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } .gal-chip { background: Canvas; color: CanvasText; }
+  .gal-cell:focus-visible .gal-slot, .gal-item:focus-visible { outline-color: Highlight; } .gal-empty { background: Canvas; }
+}

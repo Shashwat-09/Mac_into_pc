@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mac_into_pc menu bar</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="menubar.css">
+</head>
+<body>
+<header class="bar" id="bar">
+  <div class="side left" id="left">
+    <button class="b logo" id="logo" data-view="logo" aria-label="Main menu" aria-haspopup="menu" aria-expanded="false"><img src="logo.png" alt="" width="18" height="18" draggable="false"></button>
+    <button class="b app" id="app" data-view="app" aria-haspopup="menu" aria-expanded="false"><span class="cut" id="app-name">Finder</span></button>
+    <span class="note" id="note" role="status" hidden></span>
+    <nav class="menus" id="menus" aria-label="Menus of the app">
+      <button class="b" data-view="file" aria-haspopup="menu" aria-expanded="false">File</button>
+      <button class="b" data-view="edit" aria-haspopup="menu" aria-expanded="false">Edit</button>
+      <button class="b" data-view="view" aria-haspopup="menu" aria-expanded="false">View</button>
+      <button class="b" data-view="go" aria-haspopup="menu" aria-expanded="false">Go</button>
+      <button class="b" data-view="window" aria-haspopup="menu" aria-expanded="false">Window</button>
+      <button class="b" data-view="help" aria-haspopup="menu" aria-expanded="false">Help</button>
+    </nav>
+  </div>
+  <div class="side right" id="right">
+    <button class="b sign" id="media" data-view="control" aria-expanded="false" hidden><i class="ic" data-ic="music"></i></button>
+    <button class="b numbers" id="numbers" data-view="control" aria-expanded="false" hidden><span>CPU <b id="cpu"></b></span><span>RAM <b id="ram"></b></span></button>
+    <button class="b weather" id="weather" data-view="weather" aria-expanded="false" hidden><span id="sky"></span><span id="temp"></span></button>
+    <span class="tray" id="tray" role="group" aria-label="Tray" hidden></span>
+    <button class="b more" id="more" data-view="tray" aria-label="All tray icons" title="All tray icons" aria-haspopup="menu" aria-expanded="false" hidden><i class="ic" data-ic="chevron"></i></button>
+    <button class="b battery" id="battery" data-view="control" aria-expanded="false" hidden><span id="percent" hidden></span><span class="charge" id="charge" aria-hidden="true"></span></button>
+    <button class="b sign" id="wifi" data-view="control" aria-expanded="false" hidden><i class="ic" id="waves" aria-hidden="true"></i></button>
+    <button class="b sign" id="search" aria-label="Search" title="Search" aria-expanded="false"><i class="ic" data-ic="search"></i></button>
+    <button class="b sign" id="control" data-view="control" aria-label="Control Center" title="Control Center" aria-expanded="false"><i class="dot" id="awake" hidden></i><i class="ic" data-ic="toggles"></i></button>
+    <button class="b clock" id="clock" data-view="notes" aria-expanded="false"></button>
+  </div>
+</header>
+<script type="module" src="menubar.js"></script>
+</body>
+</html>

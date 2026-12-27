@@ -1,0 +1,145 @@
+/* Clock, World Clock, Calendar and Weather. Grounds and inks of our own only outside .mono: there kit.css has the last word. */
+
+/* Inter comes without its light cuts: the thin large figures are those of Windows. */
+.w[data-kind="clock"], .w[data-kind="calendar"], .w[data-kind="weather"] { --thin: "Segoe UI Variable Display", "Segoe UI Light", var(--font-display); }
+
+/* ---------- dials ---------- */
+/* A clock lies on a dark plate in both appearances, as on the Mac. */
+.w[data-kind="clock"]:not(.mono) { --plate: #1c1c1e; --w-ink: #fff; --w-ink-2: rgb(255 255 255 / .72); --w-line: rgb(255 255 255 / .14); }
+.w[data-kind="clock"] .wt-one { position: absolute; inset: 12px; }
+.w[data-kind="clock"] .wt-dial, .w[data-kind="world"] .wt-dial { --face: #fff; --mark: #1d1d1f; --edge: rgb(0 0 0 / .16); --bold: #8f8f93; position: relative; width: 100%; aspect-ratio: 1; color: var(--mark); }
+.w[data-kind="world"] .wt-night .wt-dial { --face: #26262a; --mark: #fff; --edge: rgb(255 255 255 / .3); }
+.w[data-kind="clock"].mono .wt-dial { --face: rgb(255 255 255 / .16); --mark: #fff; --edge: rgb(255 255 255 / .3); --bold: rgb(255 255 255 / .5); }
+.w[data-kind="clock"] svg, .w[data-kind="world"] svg { display: block; width: 100%; height: 100%; }
+.w[data-kind="clock"] .wt-plate, .w[data-kind="world"] .wt-plate { fill: var(--face); stroke: var(--edge); }
+.w[data-kind="clock"] text, .w[data-kind="world"] text { fill: var(--mark); text-anchor: middle; }
+.w[data-kind="clock"] text { font: 600 15px var(--font-display); letter-spacing: -.02em; }
+.w[data-kind="world"] text { font: 600 10px var(--font); }
+.w[data-kind="clock"] .wt-tick, .w[data-kind="world"] .wt-tick { fill: none; stroke: var(--mark); stroke-width: 1; opacity: .4; }
+.w[data-kind="clock"] .wt-tick.wt-five { stroke-width: 1.5; opacity: 1; }
+.w[data-kind="clock"] .wt-bold { fill: none; stroke: var(--bold); stroke-width: 4.7; stroke-linecap: round; }
+.w[data-kind="world"] .wt-tick { stroke-width: 1.2; opacity: .7; }
+.w[data-kind="clock"] .wt-hand, .w[data-kind="world"] .wt-hand { --wide: 5.5px; --long: 39px; --back: 0px; position: absolute; left: calc(50% - var(--wide) / 2); top: calc(50% - var(--long)); width: var(--wide); height: calc(var(--long) + var(--back)); border-radius: 9px; background: var(--mark); transform-origin: 50% var(--long); }
+/* Thin at the pin, full from there on. */
+.w[data-kind="clock"] .wt-hand:not(.wt-s) { background: linear-gradient(var(--mark), var(--mark)) bottom / 2px 14px no-repeat; }
+.w[data-kind="clock"] .wt-hand:not(.wt-s)::before { content: ""; position: absolute; inset: 0 0 12px; border-radius: 3px; background: var(--mark); }
+.w[data-kind="clock"] .wt-hand.wt-m { --long: 64px; }
+.w[data-kind="clock"] .wt-hand.wt-s { --wide: 1.5px; --long: 65px; --back: 11px; background: #ff9500; will-change: transform; }
+.w[data-kind="clock"].mono .wt-hand.wt-s { background: var(--w-ink); }
+.w[data-kind="world"] .wt-hand.wt-h { --wide: 2.5px; --long: 14px; }
+.w[data-kind="world"] .wt-hand.wt-m { --wide: 2px; --long: 23px; }
+.w[data-kind="clock"] .wt-pin, .w[data-kind="world"] .wt-pin { position: absolute; left: calc(50% - 4.5px); top: calc(50% - 4.5px); width: 9px; height: 9px; border: 2.5px solid var(--mark); border-radius: 50%; background: #ff9500; }
+.w[data-kind="world"] .wt-pin { left: calc(50% - 3px); top: calc(50% - 3px); width: 6px; height: 6px; border-width: 1.5px; background: var(--face); }
+.w[data-kind="clock"] .wt-lost :is(.wt-hand, .wt-pin), .w[data-kind="world"] .wt-lost :is(.wt-hand, .wt-pin) { display: none; }
+.w[data-kind="clock"] .wt-dial .wt-place { position: absolute; left: 34px; right: 34px; top: 34px; font: 600 10px/16px var(--font); }
+.w[data-kind="clock"] .wt-place, .w[data-kind="world"] .wt-place { overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- the time in figures ---------- */
+.w[data-kind="clock"] .wt-figures { position: absolute; inset: 16px; display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; line-height: 15px; }
+.w[data-kind="clock"] .wt-over { display: flex; gap: 6px; font-weight: 600; }
+.w[data-kind="clock"] .wt-over > :first-child { flex: 1; min-width: 0; text-align: left; }
+.w[data-kind="clock"] .wt-time { margin: 0 -3px; font: 400 44px/48px var(--thin); font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+.w[data-kind="clock"] .wt-under { display: grid; min-height: 30px; align-content: end; color: var(--w-ink-2); }
+
+/* ---------- four cities ---------- */
+.w[data-kind="world"] .wt-cities { height: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 78px; justify-content: space-around; align-items: center; margin: 0 -2px; }
+.w[data-kind="world"] .wt-city { display: grid; justify-items: center; font-size: 11px; line-height: 15px; color: var(--w-ink-2); white-space: nowrap; }
+.w[data-kind="world"] .wt-city .wt-dial { width: 60px; margin-bottom: 8px; }
+.w[data-kind="world"] .wt-city .wt-place { max-width: 76px; font-weight: 600; color: var(--w-ink); }
+.w[data-kind="world"] .wt-city > span { min-height: 15px; font-variant-numeric: tabular-nums; }
+
+/* ---------- the whole card is one button ---------- */
+.w[data-kind="calendar"] .wt-all, .w[data-kind="weather"] .wt-all { position: absolute; inset: 0; border-radius: inherit; outline-offset: -4px; }
+.w[data-kind="calendar"] .wt-all:active, .w[data-kind="weather"] .wt-all:active { opacity: 1; background: var(--w-fill); }
+.w[data-kind="calendar"] .wt-all ~ *, .w[data-kind="weather"] .wt-all ~ * { position: relative; pointer-events: none; }
+
+/* ---------- calendar ---------- */
+.w[data-kind="calendar"][data-size="s"] { padding: 16px 13px 9px; }
+.w[data-kind="calendar"] .wt-head { display: flex; align-items: center; height: 16px; padding: 0 5px; }
+.w[data-kind="calendar"] .wt-weekday { color: var(--w-red); font: 600 11px/16px var(--font); text-transform: uppercase; white-space: nowrap; }
+.w[data-kind="calendar"] .wt-month { display: grid; grid-template-rows: 19px; grid-auto-rows: minmax(0, 19px); height: calc(100% - 17.5px); margin-top: 1.5px; font: 600 10px/18px var(--font); font-variant-numeric: tabular-nums; }
+.w[data-kind="calendar"] .wt-week { display: grid; grid-template-columns: repeat(7, 1fr); place-items: center; }
+.w[data-kind="calendar"] .wt-week span { width: 18px; height: 18px; text-align: center; }
+.w[data-kind="calendar"] .wt-week .wt-end { color: var(--w-ink-2); font-weight: 500; }
+.w[data-kind="calendar"] .wt-week .wt-now { border-radius: 50%; background: var(--w-red-fill); color: #fff; font-weight: 700; }
+.w[data-kind="calendar"][data-size="m"] { display: grid; grid-template-columns: minmax(0, 1fr) 148px; gap: 12px; padding: 16px 16px 15px 18px; }
+.w[data-kind="calendar"] .wt-date { display: flex; flex-direction: column; height: 100%; }
+.w[data-kind="calendar"] .wt-day { margin: 0 0 0 -2px; font: 400 44px/46px var(--thin); letter-spacing: -.02em; }
+.w[data-kind="calendar"] .wt-date .wt-title { margin-top: auto; color: var(--w-ink-2); font: 600 13px/16px var(--font); white-space: nowrap; }
+.w[data-kind="calendar"][data-size="m"] .wt-month { height: 100%; margin: 0; font-size: 11px; }
+.w[data-kind="calendar"][data-size="l"] .wt-head { gap: 4px; height: 28px; padding: 0 0 0 4px; }
+.w[data-kind="calendar"] h2 { flex: 1; margin: 0; font: 700 17px/28px var(--font-display); white-space: nowrap; }
+.w[data-kind="calendar"] h2 .wt-year { color: var(--w-ink-2); font-weight: 500; }
+.w[data-kind="calendar"] .wt-head button { height: 28px; pointer-events: auto; border-radius: 14px; text-align: center; }
+.w[data-kind="calendar"] .wt-head button:hover { background: var(--w-fill); }
+.w[data-kind="calendar"] .wt-turn { width: 28px; }
+.w[data-kind="calendar"] .wt-turn .ic { font-size: 14px; vertical-align: -1px; }
+.w[data-kind="calendar"] .wt-home { padding: 0 12px; background: var(--w-fill); font: 600 12px/28px var(--font); }
+.w[data-kind="calendar"][data-size="l"] .wt-month { grid-template-rows: 24px; grid-auto-rows: minmax(0, 1fr); margin-top: 4px; height: calc(100% - 32px); font: 500 14px/28px var(--font); }
+.w[data-kind="calendar"][data-size="l"] .wt-week span { width: 28px; height: 28px; }
+.w[data-kind="calendar"][data-size="l"] .wt-names { font: 600 11px/24px var(--font); color: var(--w-ink-2); }
+.w[data-kind="calendar"][data-size="l"] .wt-names span { width: auto; height: 24px; }
+.w[data-kind="calendar"][data-size="l"] .wt-week:not(.wt-names) { border-top: 1px solid var(--w-line); }
+
+/* ---------- weather ---------- */
+.w[data-kind="weather"] { padding: 15px 18px; }
+/* The skies of the Mac, a little deeper at the foot: white words stand there. Their shadow does the rest. */
+.w[data-kind="weather"]:not(.mono, [data-sky="none"]) { --w-ink: #fff; --w-ink-2: rgb(255 255 255 / .94); --w-line: rgb(255 255 255 / .2); --w-fill: rgb(255 255 255 / .1); text-shadow: 0 0 2.5px rgb(18 34 66 / .5), 0 1px 2px rgb(18 34 66 / .3); }
+.w[data-kind="weather"][data-sky="fair"]:not(.mono) { background: linear-gradient(#355d98, #5880b8); }
+.w[data-kind="weather"][data-sky="dull"]:not(.mono) { background: linear-gradient(#475768, #65788b); }
+.w[data-kind="weather"][data-sky="night"]:not(.mono) { background: linear-gradient(#26273e, #434a64); }
+.w[data-kind="weather"] .wt-sky { display: flex; flex-direction: column; height: 100%; }
+.w[data-kind="weather"] .wt-cut { display: block; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.w[data-kind="weather"] .wx { display: block; flex: none; }
+.w[data-kind="weather"] .wt-city { font: 600 15px/18px var(--font); }
+.w[data-kind="weather"] .wt-temp { display: block; margin-left: -2px; font: 400 44px/42px var(--thin); letter-spacing: -.01em; white-space: nowrap; }
+.w[data-kind="weather"] .wt-now { flex: none; display: flex; justify-content: space-between; gap: 12px; }
+.w[data-kind="weather"] .wt-where { min-width: 0; }
+.w[data-kind="weather"] .wt-what { flex: none; display: flex; flex-direction: column; align-items: flex-end; font: 600 13px/16px var(--font); text-align: right; }
+.w[data-kind="weather"] .wt-what .wx { margin: 3px 0 auto; }
+.w[data-kind="weather"] .wt-words { max-width: 160px; font-weight: 600; }
+.w[data-kind="weather"] .wt-range { white-space: nowrap; }
+.w[data-kind="weather"] .wt-range span + span { margin-left: 2px; }
+.w[data-kind="weather"][data-size="s"] .wt-now { flex: 1; flex-direction: column; gap: 0; }
+.w[data-kind="weather"][data-size="s"] .wt-what { align-items: flex-start; text-align: left; margin-bottom: -1px; }
+.w[data-kind="weather"][data-size="s"] .wt-what .wx { margin: 0 0 3px -1px; }
+.w[data-kind="weather"][data-size="s"] .wt-words { max-width: none; }
+.w[data-kind="weather"] .wt-hours { display: flex; justify-content: space-between; margin: auto 0 0; font: 600 11px/14px var(--font); }
+.w[data-kind="weather"] .wt-hours > div { position: relative; display: grid; justify-items: center; gap: 7px; white-space: nowrap; }
+.w[data-kind="weather"] .wt-hour { color: var(--w-ink-2); font-size: 10.500px; }
+.w[data-kind="weather"] .wt-hours b { font: 600 13px/16px var(--font); font-variant-numeric: tabular-nums; }
+.w[data-kind="weather"] .wt-later { margin: auto 0 0; color: var(--w-ink-2); }
+.w[data-kind="weather"][data-size="l"] :is(.wt-hours, .wt-later) { margin-top: 11px; }
+.w[data-kind="weather"] .wt-days { flex: 1; display: grid; grid-template-rows: repeat(5, minmax(0, 1fr)); margin-top: 12px; }
+.w[data-kind="weather"] .wt-row { position: relative; display: grid; grid-template-columns: 48px 20px 36px minmax(0, 1fr) 38px; align-items: center; border-top: 1px solid var(--w-line); font: 500 13px/16px var(--font); font-variant-numeric: tabular-nums; }
+.w[data-kind="weather"] .wt-row b { font-weight: 600; }
+.w[data-kind="weather"] .wt-low { color: var(--w-ink-2); }
+.w[data-kind="weather"] :is(.wt-low, .wt-high) { text-align: right; }
+.w[data-kind="weather"] .wt-line { position: relative; height: 5px; margin-left: 10px; border-radius: 3px; background: rgb(0 0 0 / .26); }
+.w[data-kind="weather"] .wt-bar { position: absolute; top: 0; bottom: 0; min-width: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--heat)); }
+.w[data-kind="weather"].mono .wt-bar { background: var(--w-ink); }
+.w[data-kind="weather"] .wt-dot { position: absolute; top: -2px; width: 9px; height: 9px; margin-left: -4.5px; border: 2px solid #35527c; border-radius: 50%; background: #fff; }
+.w[data-kind="weather"][data-sky="dull"] .wt-dot { border-color: #2f3d4b; } .w[data-kind="weather"][data-sky="night"] .wt-dot { border-color: #161f42; } .w[data-kind="weather"].mono .wt-dot { border-color: #2c2c2e; }
+.w[data-kind="weather"] .wt-empty { display: grid; align-content: center; justify-items: start; height: 100%; font-weight: 500; }
+.w[data-kind="weather"] .wt-empty .wx { margin-bottom: 10px; }
+.w[data-kind="weather"] .wt-empty b { max-width: 100%; font-weight: 600; }
+.w[data-kind="weather"] .wt-empty span { color: var(--w-ink-2); }
+
+/* ---------- calm glass ---------- */
+/* A light wallpaper shines through it: second lines differ by their weight only, today is a white disc. */
+.w[data-kind="clock"].mono, .w[data-kind="world"].mono, .w[data-kind="calendar"].mono, .w[data-kind="weather"].mono { --w-ink-2: var(--w-ink); }
+.w[data-kind="calendar"].mono .wt-week .wt-now { background: #fff; color: #1c1c1e; }
+.w[data-kind="calendar"].mono .wt-home { background: none; box-shadow: inset 0 0 0 1px var(--w-line); }
+.w[data-kind="calendar"].mono .wt-home:hover { box-shadow: inset 0 0 0 1px var(--w-ink); }
+
+/* ---------- without colours of our own ---------- */
+@media (forced-colors: active) {
+  .w[data-kind="calendar"] .wt-weekday { position: relative; z-index: 1; }
+  .w[data-kind="clock"] .wt-dial, .w[data-kind="world"] .wt-dial, .w[data-kind="world"] .wt-night .wt-dial { --face: Canvas; --mark: CanvasText; --edge: CanvasText; }
+  .w[data-kind="clock"] :is(.wt-hand, .wt-pin), .w[data-kind="world"] :is(.wt-hand, .wt-pin), .w[data-kind="weather"] :is(.wt-bar, .wt-dot, .wt-line) { forced-color-adjust: none; }
+  .w[data-kind="clock"] .wt-hand.wt-s, .w[data-kind="calendar"] .wt-week .wt-now { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .w[data-kind="weather"][data-sky]:not(.mono) { background: Canvas; --w-ink: CanvasText; --w-ink-2: CanvasText; --w-line: CanvasText; }
+  .w[data-kind="weather"][data-sky] .wt-bar { background: Highlight; } .w[data-kind="weather"][data-sky] .wt-line { background: Canvas; outline: 1px solid CanvasText; } .w[data-kind="weather"][data-sky] .wt-dot { border-color: Canvas; background: CanvasText; }
+  /* The small signs as line drawings: white clouds would be white on white. */
+  .w[data-kind="weather"] .wx [fill] { fill: Canvas; stroke: CanvasText; stroke-width: 1.5; } .w[data-kind="weather"] .wx [stroke]:not([fill]) { stroke: CanvasText; }
+}

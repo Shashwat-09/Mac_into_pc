@@ -1,0 +1,53 @@
+/* Currencies. Green and red are its only own colours: 4.5:1 or more on both plates, and an arrow says the same. */
+.w[data-kind="rates"] { --fx-up: #30d158; --fx-down: var(--w-red); user-select: none; }
+.w[data-kind="rates"]:where([data-theme="light"] *) { --fx-up: #1a7a35; }
+.w[data-kind="rates"].mono { --fx-up: var(--w-ink); --fx-down: var(--w-ink); --w-ink-2: var(--w-ink); --w-fill: rgb(255 255 255 / .1); }
+.w[data-kind="rates"] .fx-all { display: flex; flex-direction: column; height: 100%; }
+.w[data-kind="rates"] :is(.fx-name, .fx-value, .fx-code, .fx-one) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w[data-kind="rates"] .fx-name { min-width: 0; font: 500 11px/14px var(--font); color: var(--w-ink-2); text-align: left; }
+.w[data-kind="rates"] :is(.fx-code, .fx-one) { flex: none; font: 600 13px/16px var(--font); word-spacing: .12em; }
+.w[data-kind="rates"] .fx-tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--w-fill); font: 600 12px/1 var(--font); }
+/* --wide: how wide the figure is in ems. It grows smaller before it is cut. */
+.w[data-kind="rates"] .fx-value { font: 600 max(10px, min(var(--big), var(--room) / var(--wide, 1)))/var(--line) var(--font); font-variant-numeric: tabular-nums; }
+.w[data-kind="rates"] .fx-move { display: flex; align-items: center; gap: 3px; font: 600 11px/14px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.w[data-kind="rates"] .fx-move[data-way="up"] { color: var(--fx-up); } .w[data-kind="rates"] .fx-move[data-way="down"] { color: var(--fx-down); } .w[data-kind="rates"] .fx-move[data-way="same"] { color: var(--w-ink-2); }
+.w[data-kind="rates"] .fx-arrow { font-size: 10px; }
+.w[data-kind="rates"] .fx-foot { flex: none; margin: 0; font: 500 10px/13px var(--font); color: var(--w-ink-2); }
+.w[data-kind="rates"] .fx-date { white-space: nowrap; } .w[data-kind="rates"] .old .fx-date { font-weight: 700; color: var(--w-ink); }
+.w[data-kind="rates"] .fx-none { display: grid; align-content: center; gap: 4px; height: 100%; }
+.w[data-kind="rates"] .fx-none b { font-weight: 600; } .w[data-kind="rates"] .fx-none span { font: 500 11px/14px var(--font); color: var(--w-ink-2); }
+
+/* small: one figure over the whole width, then code and name, then the change */
+.w[data-kind="rates"][data-size="s"] { --big: 38px; --room: 132px; --line: 42px; }
+.w[data-kind="rates"][data-size="s"] .fx-head .fx-name { display: none; }
+.w[data-kind="rates"][data-size="s"] .fx-one { line-height: 24px; }
+.w[data-kind="rates"][data-size="s"] .fx-row { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 5px; }
+.w[data-kind="rates"][data-size="s"] .fx-line { display: contents; }
+.w[data-kind="rates"][data-size="s"] .fx-tile { position: absolute; right: 16px; top: 16px; width: 24px; height: 24px; }
+.w[data-kind="rates"][data-size="s"] .fx-value { grid-area: 1 / 1 / 2 / 3; margin-left: -1px; font-family: var(--font-display); letter-spacing: -.02em; }
+.w[data-kind="rates"][data-size="s"] .fx-code { grid-row: 2; font-size: 11px; line-height: 14px; }
+.w[data-kind="rates"][data-size="s"] .fx-move { grid-area: 3 / 1 / 4 / 3; margin-top: 2px; }
+.w[data-kind="rates"][data-size="s"] .fx-foot { margin-top: auto; }
+
+/* medium and large: rows of two lines, each with its own right end, so that a long figure takes nothing from the name below it */
+.w[data-kind="rates"]:not([data-size="s"]) { --big: 13px; --line: 16px; }
+.w[data-kind="rates"] .fx-rows { min-width: 0; }
+.w[data-kind="rates"]:not([data-size="s"]) .fx-row { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); align-content: center; align-items: center; column-gap: var(--gap); height: var(--high); }
+.w[data-kind="rates"]:not([data-size="s"]) .fx-row + .fx-row::before { content: ""; position: absolute; left: calc(28px + var(--gap)); right: 0; top: 0; height: 1px; background: var(--w-line); }
+.w[data-kind="rates"]:not([data-size="s"]) .fx-tile { grid-row: 1 / 3; }
+.w[data-kind="rates"]:not([data-size="s"]) .fx-line { display: flex; justify-content: space-between; gap: 4px; }
+.w[data-kind="rates"]:not([data-size="s"]) .fx-move { flex: none; }
+/* medium: the head and the foot on the left, three rows on the right. "New Zealand Dollar" and "Unchanged" just fit beside each other. */
+.w[data-kind="rates"][data-size="m"] { --high: auto; --gap: 7px; --room: 120px; }
+.w[data-kind="rates"][data-size="m"] .fx-all { display: grid; grid-template: auto 1fr / 97px minmax(0, 1fr); column-gap: 6px; }
+.w[data-kind="rates"][data-size="m"] .fx-one { font: 700 22px/28px var(--font-display); letter-spacing: -.015em; }
+.w[data-kind="rates"][data-size="m"] .fx-head .fx-name { white-space: normal; }
+.w[data-kind="rates"][data-size="m"] .fx-rows { grid-area: 1 / 2 / 3 / 3; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); }
+.w[data-kind="rates"][data-size="m"] .fx-foot { align-self: end; }
+/* large: 24 + seven rows of 38 + the rest */
+.w[data-kind="rates"][data-size="l"] { --high: 38px; --gap: 10px; --room: 220px; }
+.w[data-kind="rates"][data-size="l"] .fx-head { display: flex; align-items: baseline; gap: 8px; height: 24px; }
+.w[data-kind="rates"][data-size="l"] .fx-one { font: 700 17px/22px var(--font-display); letter-spacing: -.015em; }
+.w[data-kind="rates"][data-size="l"] .fx-head .fx-name { font-size: 13px; line-height: 16px; }
+.w[data-kind="rates"][data-size="l"] .fx-foot { margin-top: auto; }
+@media (forced-colors: active) { .w[data-kind="rates"] .fx-tile { border: 1px solid CanvasText; } }

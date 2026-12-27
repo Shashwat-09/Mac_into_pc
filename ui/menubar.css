@@ -1,0 +1,59 @@
+/* The menu bar: DESIGN.md. menubar.js measures what is behind it and sets --ink, --open, data-shade and data-tone of each side to fit,
+   and once more for the items of a side that lie on another part of the wallpaper (.own). */
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.off { display: none !important; }
+
+.bar {
+  height: 34px; display: flex; justify-content: space-between; padding: 0 10px 0 9px; white-space: nowrap; font-weight: 500; letter-spacing: -.012em;
+  transition: background-color var(--t) var(--ease);
+}
+:is(.side, .own)[data-shade="none"] { --halo: none; text-shadow: none; }
+:is(.side, .own)[data-shade="soft"] { --halo: drop-shadow(0 0 1.5px rgb(0 0 0 / .4)); text-shadow: 0 0 2px rgb(0 0 0 / .22), 0 1px 4px rgb(0 0 0 / .3); }
+:is(.side, .own)[data-shade="strong"] { --halo: drop-shadow(0 0 1.5px rgb(0 0 0 / .4)); text-shadow: 0 0 2px rgb(0 0 0 / .5), 0 1px 5px rgb(0 0 0 / .55), 0 0 12px rgb(0 0 0 / .35); }
+:is(.side, .own)[data-shade="light"] { --halo: drop-shadow(0 0 1.5px rgb(255 255 255 / .7)); text-shadow: 0 0 2px rgb(255 255 255 / .75), 0 0 5px rgb(255 255 255 / .6), 0 0 12px rgb(255 255 255 / .5); }
+
+.side { --open: rgb(255 255 255 / .22); display: flex; flex: none; min-width: 0; color: var(--ink); transition: color var(--t) var(--ease); }
+.own { color: var(--ink); }
+.own[data-edge] { --halo: drop-shadow(0 0 1.5px var(--glow)) drop-shadow(0 0 3px var(--glow)); text-shadow: 0 0 2px var(--glow), 0 0 3px var(--glow), 0 0 4px var(--glow), 0 0 5px var(--glow), 0 0 8px var(--glow); }
+.own[data-edge][data-tone="light"] { --glow: rgb(255 255 255 / .9); }
+.own[data-edge][data-tone="dark"] { --glow: rgb(0 0 0 / .8); }
+.menus, .tray { display: flex; flex: none; }
+
+/* The button is as high as the bar, so that the very edge of the screen works too; the capsule in it is 24 and reaches 3 into its neighbours. */
+.b { position: relative; isolation: isolate; letter-spacing: inherit; flex: none; display: flex; align-items: center; justify-content: center; height: 34px; padding: 0 10px; min-width: 0; text-shadow: inherit; }
+.b::before { content: ""; position: absolute; inset: 5px -3px; z-index: -1; border-radius: 12px; }
+.b:is(:active, [aria-expanded="true"])::before { background: var(--open); }
+.b:focus-visible { outline: none; }
+.b:focus-visible::before { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+.logo { width: 35px; padding: 0; }
+.logo img { display: block; width: 18px; height: 18px; object-fit: contain; }
+.logo .shape { width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--shape) center / contain no-repeat; mask: var(--shape) center / contain no-repeat; }
+.app { flex: 0 1 auto; max-width: 240px; font-weight: 700; }
+
+.b .ic { flex: none; font-size: 16px; }
+.sign { width: 40px; padding: 0; }
+#waves { font-size: 20px; }
+#control .ic { font-size: 15px; }
+.battery { gap: 5px; min-width: 40px; padding: 0 7px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.charge, .charge svg { display: block; }
+.charge { filter: var(--halo); }
+.numbers { gap: 9px; padding: 0 9px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.numbers b { font-weight: 600; }
+.weather { gap: 5px; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.weather .wx { display: block; width: 17px; height: 17px; }
+.clock { white-space: pre; font-variant-numeric: tabular-nums; }
+.dot { position: absolute; right: 7px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+
+/* Tray icons come in all colours; here they are signs like the others. */
+.tray .b { width: 30px; padding: 0; }
+.tray img { display: block; width: 16px; height: 16px; object-fit: contain; filter: grayscale(1) var(--dye); }
+:is(.side, .own)[data-tone="dark"] { --dye: brightness(1.7) contrast(.75); }
+:is(.side, .own)[data-tone="light"] { --dye: brightness(.55) contrast(1.1); }
+.more { width: 22px; padding: 0; }
+.more .ic { font-size: 10px; }
+
+/* One sentence when something did not work: it stands where the menus were. */
+.note { align-self: center; flex: 0 1 auto; min-width: 0; max-height: 30px; padding: 0 10px; overflow: hidden; white-space: normal; font-size: 12px; line-height: 15px; }
+.has-note > .menus { display: none; }
+.has-note > .app { flex-shrink: 0; max-width: 120px; }
