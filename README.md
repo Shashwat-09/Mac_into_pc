@@ -20,6 +20,8 @@ It changes nothing until you press Start on its first screen, every part has its
 
 [The guide](docs/GUIDE.md) explains each part, what it changes on your PC, and what to do when something looks wrong.
 
+![Nine of the widgets: a record player, the moon, a flip clock, daylight, an instant photo, the date, water, the year and words](docs/widgets.png)
+
 ## Build and start
 
 You need Windows 11, [Rust](https://rustup.rs) with the Visual C++ build tools, and the WebView2 runtime, which Windows 11 already has.
