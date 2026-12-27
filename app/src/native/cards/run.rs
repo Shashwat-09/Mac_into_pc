@@ -16,6 +16,8 @@ use windows::Win32::UI::{Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE},
 
 const TITLE: &str = "Mac_into_pc widgets";
 const TICK: usize = 7;
+/// The clock of what moves all the time, and its step in ms.
+const ROLL: (usize, u32) = (8, 50);
 /// ms: a card glides to its place, comes, goes.
 const GLIDE: f64 = 220.;
 const COMES: f64 = 200.;
@@ -247,6 +249,7 @@ impl Face for Root {
     fn message(&mut self, m: u32, w: usize, _: isize, s: &Sheet<Msg>) -> Option<isize> {
         match m {
             WM_TIMER if w == TICK => { with(Engine::refresh); return Some(0); }
+            WM_TIMER if w == ROLL.0 => { with(Engine::roll); return Some(0); }
             WM_DISPLAYCHANGE | WM_DPICHANGED | WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_TIMECHANGE | WM_POWERBROADCAST => s.send(Msg::World),
             _ => {}
         }
@@ -342,6 +345,8 @@ pub(super) struct Engine {
     spot: Option<(Sheet<()>, f32, f32)>, to: Option<At>, tries: u32,
     /// When the one clock rings, unix ms. None: it does not run.
     rings: Option<i64>,
+    /// Does something move all the time?
+    rolls: bool,
 }
 impl Engine {
     fn new(app: AppHandle, root: Sheet<Msg>) -> Engine {
@@ -351,7 +356,7 @@ impl Engine {
         let d = Data { week: when::week(&language), language, settings, ..Default::default() };
         let mut e = Engine {
             root, d, front, dark, items: vec![], others: vec![], cards: HashMap::new(), asks: Asks::default(), room: None, screen: (Rect { x: 0, y: 0, w: 0, h: 0 }, 1.), wish: Wish::default(), seen: true, editing: false, known: false,
-            paper: None, shade: None, papering: false, fetching: HashSet::new(), stale: HashSet::new(), late: HashMap::new(), icons: 0, away: HashMap::new(), spot: None, to: None, tries: 0, rings: None, app: app.clone(),
+            paper: None, shade: None, papering: false, fetching: HashSet::new(), stale: HashSet::new(), late: HashMap::new(), icons: 0, away: HashMap::new(), spot: None, to: None, tries: 0, rings: None, rolls: false, app: app.clone(),
         };
         e.world();
         e.icons = e.icon_turn();
@@ -523,7 +528,7 @@ impl Engine {
     // ---------- the clock of all ----------
     /// Looks at everything once: asks for what is due, draws what is another one, and sets the clock for the next thing that will be.
     fn refresh(&mut self) {
-        if !self.seen || self.editing { return self.ring(None, 0); }
+        if !self.seen || self.editing { self.rolling(false); return self.ring(None, 0); }
         // Is it still the desktop on which they were laid? Nobody says so when it was made anew.
         if !self.cards.is_empty() && desk_window(&self.app).map_or(0, |h| h.0 as i64) != DESK.load(SeqCst) { self.lay(false); }
         let (now, k) = (Now::here(), self.screen.1);
@@ -570,6 +575,7 @@ impl Engine {
             fetch(&self.app, w.clone(), k, move |w, i, last| root.send(Msg::Pic(w, i, last)));
         }
         for l in self.late.values().filter(|l| l.1 < i64::MAX) { soon(l.1); }
+        let mut rolls = false;
         for id in self.cards.keys().cloned().collect::<Vec<_>>() {
             let look = self.look(&id);
             let Some(o) = self.cards.get_mut(&id) else { continue };
@@ -582,13 +588,29 @@ impl Engine {
             if o.key.replace(key) != Some(key) { o.sheet.redraw(); }
             let n = o.face.next(&x);
             // What changes every second keeps its pixels, the others give them back.
-            o.sheet.lean(n.is_none_or(|n| n - now.ms > 1500));
+            let moves = o.face.moves(&x).is_some();
+            rolls |= moves;
+            o.sheet.lean(!moves && n.is_none_or(|n| n - now.ms > 1500));
             match n { Some(n) if n - now.ms < 5 => { o.sheet.redraw(); soon(now.ms + 400); } Some(n) => soon(n), None => {} }
         }
         // The desktop is not there yet, or it is made anew.
         let waits = self.known && self.d.settings.widgets && self.d.settings.desktop && !self.items.is_empty() && self.cards.is_empty();
         if waits { self.tries += 1; if self.tries > 1 { self.lay(false); } soon(now.ms + 1000 * i64::from(self.tries.min(15))); }
+        self.rolling(rolls);
         self.ring(next, now.ms);
+    }
+    fn rolling(&mut self, on: bool) {
+        if std::mem::replace(&mut self.rolls, on) == on { return; }
+        let root = Some(HWND(self.root.hwnd() as _));
+        unsafe { if on { SetTimer(root, ROLL.0, ROLL.1, None); } else { let _ = KillTimer(root, ROLL.0); } }
+    }
+    /// One step of what moves all the time.
+    fn roll(&mut self) {
+        let (now, k) = (Now::here(), self.screen.1);
+        for o in self.cards.values().filter(|o| self.rolls && o.shown) {
+            let Some(r) = o.face.moves(&ctx(&o.item, &self.d, now, o.mouse, None, k)) else { continue };
+            if o.lifted { o.sheet.redraw(); } else { o.sheet.redraw_part(r.moved((BARE.l * k).round() / k, (BARE.t * k).round() / k)); }
+        }
     }
     fn ring(&mut self, at: Option<i64>, ms: i64) {
         self.rings = at;

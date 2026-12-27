@@ -232,7 +232,7 @@ mod tests {
         let (d, i) = (Data::default(), card(json!({ "day": today(), "count": 9 })));
         let (w, x) = (Water::default(), at(&i, &d, 0));
         assert_eq!(w.names(&x).iter().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["9 of 8 glasses today", "Done for today", "Add a glass", "Take one back"]);
-        assert!(LESS.w >= 26. && LESS.h >= 26.);
+        const { assert!(LESS.w >= 26. && LESS.h >= 26.) };
         let hit = |(px, py): (f32, f32)| w.spots(&x).iter().rposition(|s| s.r.has(px, py));
         assert_eq!((hit(CARD.mid()), hit(LESS.mid())), (Some(0), Some(1)));
     }

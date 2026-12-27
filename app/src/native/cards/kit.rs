@@ -132,6 +132,8 @@ pub trait Card {
     fn key(&self, x: &Ctx) -> u64;
     /// When something else will show although nobody says anything, unix ms. None: never.
     fn next(&self, _x: &Ctx) -> Option<i64> { None }
+    /// The part that moves all the time. It is drawn 20 times a second without `hear` and `key`, and no other card is looked at for it.
+    fn moves(&self, _x: &Ctx) -> Option<R> { None }
     fn wants(&self, _x: &Ctx) -> Vec<Want> { vec![] }
     /// Where a click does something; the last one that is hit counts.
     fn spots(&self, _x: &Ctx) -> Vec<Spot> { vec![] }

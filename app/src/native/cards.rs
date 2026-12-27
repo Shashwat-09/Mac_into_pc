@@ -43,8 +43,8 @@ fn face(kind: &str) -> Option<Box<dyn kit::Card>> {
         "batteries" => Box::new(live::Batteries), "calendar" => Box::new(time::Calendar::default()), "clock" => Box::new(time::Clock), "events" => Box::new(events::Events), "files" => Box::new(files::Files),
         "music" => Box::new(live::Music::default()), "notes" => Box::new(text::Notes::default()), "photos" => Box::new(files::Photos::default()), "rates" => Box::new(rates::Rates), "reminders" => Box::new(text::Reminders::default()),
         "screen" => Box::new(screen::Screen), "shortcuts" => Box::new(files::Shortcuts::default()), "system" => Box::new(live::System), "weather" => Box::new(weather::Weather), "world" => Box::new(time::World),
-        "date" => Box::new(date::Date::default()), "daylight" => Box::new(daylight::Daylight::default()), "flip" => Box::new(flip::Flip::default()), "instant" => Box::new(instant::Instant::default()), "moon" => Box::new(moon::Moon::default()),
-        "record" => Box::new(record::Record::default()), "water" => Box::new(water::Water::default()), "words" => Box::new(words::Words::default()), "year" => Box::new(year::Year::default()),
+        "date" => Box::new(date::Date), "daylight" => Box::new(daylight::Daylight), "flip" => Box::new(flip::Flip::default()), "instant" => Box::new(instant::Instant::default()), "moon" => Box::new(moon::Moon::default()),
+        "record" => Box::new(record::Record::default()), "water" => Box::new(water::Water::default()), "words" => Box::new(words::Words), "year" => Box::new(year::Year),
         _ => return None,
     })
 }

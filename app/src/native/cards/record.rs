@@ -5,12 +5,11 @@ use vt_draw::{render, Align, Canvas, Colour, Image, Name, Role, R};
 
 /// How long a pressed button is believed while the player still tells the old state, as in the card Now Playing.
 const TRUST: i64 = 4000;
-/// A new picture after so many ms, and only while the record turns: 20 in a second are enough for something that turns this slowly.
-const FRAME: i64 = 50;
 /// 33 1/3 turns in a minute: degrees in a ms.
 const SPEED: f64 = 0.2;
 /// The arm needs so many ms from its rest to the record.
 const SWING: i64 = 700;
+const STEPS: f32 = 200.;
 
 // ---------- where things are ----------
 /// The middle of the record and how large it is; the pin of the arm and how long that is.
@@ -120,6 +119,16 @@ impl Record {
         (self.base + if self.playing() { (ms - self.since).max(0) as f64 / 1000. } else { 0. }).min(if long > 0. { long } else { f64::INFINITY })
     }
     fn part(&self, ms: i64) -> f32 { if self.long() > 0. { (self.pos(ms) / self.long()) as f32 } else { 0. } }
+    /// So many steps has the arm over the record: between two of them only the disc has to be drawn.
+    fn step(&self, ms: i64) -> i64 { (self.part(ms) * STEPS) as i64 }
+    /// Until when nothing changes but the disc, unix ms.
+    fn still(&self, x: &Ctx) -> Option<i64> {
+        let (ms, long, pos) = (x.now.ms, self.long(), self.pos(x.now.ms));
+        let mut at: Vec<f64> = vec![];
+        if let Some(s) = self.swing.filter(|s| ms - s < SWING) { at.push((s + SWING - ms) as f64); }
+        if long > 0. { at.push(((self.step(ms) + 1) as f64 * long / f64::from(STEPS) - pos) * 1000.); if x.size() == "m" { at.push((pos.floor() + 1. - pos) * 1000.); } }
+        at.into_iter().reduce(f64::min).map(|n| ms + (n.ceil() as i64).max(10))
+    }
     fn turned(&self, ms: i64) -> f64 { (self.angle + self.turns.map_or(0., |t| (ms - t).max(0) as f64 * SPEED)).rem_euclid(360.) }
     fn update(&mut self, m: Option<&Media>, ms: i64) {
         let Some(m) = m else { (self.now, self.wish, self.base) = (None, None, 0.); return };
@@ -144,7 +153,7 @@ impl Record {
     fn lean(&self, d: &Deck, ms: i64, calm: bool) -> f32 {
         let rest = d.lean(None);
         if !self.playing() { return rest; }
-        let there = d.lean(Some(self.part(ms)));
+        let there = d.lean(Some(self.step(ms) as f32 / STEPS));
         let k = match self.swing { Some(s) if !calm => ease(0., 1., (ms - s) as f32 / SWING as f32), _ => 1. };
         rest + (there - rest) * k
     }
@@ -260,13 +269,19 @@ impl Card for Record {
         let song = self.now.as_ref().map(|m| (&m.title, &m.artist, &m.app, m.long));
         let spot = Deck::of(x.size()).all();
         let mouse = (x.hot(spot), x.down(spot));
-        // While it turns every frame is another one; else only the seconds count, and the arm.
-        let step = self.turns.map(|_| ms.div_euclid(FRAME));
-        let still = (self.turned(self.turns.unwrap_or(ms)).to_bits(), if x.size() == "m" { self.pos(ms) as i64 } else { (self.part(ms) * 200.) as i64 });
-        hash(&(song, self.playing(), step, still, self.made, self.label.as_ref().map(|l| l.of), mouse, x.word("colour")))
+        // What turns is drawn by `moves`; else only the seconds count, and the arm.
+        let still = (self.turned(self.turns.unwrap_or(ms)).to_bits(), self.step(ms), if x.size() == "m" { self.pos(ms) as i64 } else { 0 });
+        let swings = self.swing.is_some_and(|s| ms - s < SWING);
+        hash(&(song, self.playing(), self.turns.is_some(), swings, still, self.made, self.label.as_ref().map(|l| l.of), mouse, x.word("colour")))
     }
     /// Only a record that turns moves by itself. Standing still for less motion it follows the news of the player.
-    fn next(&self, x: &Ctx) -> Option<i64> { self.turns.map(|_| x.now.ms + FRAME) }
+    fn next(&self, x: &Ctx) -> Option<i64> { self.turns.and_then(|_| self.still(x)) }
+    /// The disc; while the arm swings all of the card.
+    fn moves(&self, x: &Ctx) -> Option<R> {
+        self.turns?;
+        let (w, h) = super::board::css(x.size());
+        Some(if self.swing.is_some_and(|s| x.now.ms - s < SWING) { R::new(0., 0., w, h) } else { Deck::of(x.size()).all() })
+    }
     fn wants(&self, _x: &Ctx) -> Vec<Want> { self.now.as_ref().and_then(|m| m.art).map(Want::Cover).into_iter().collect() }
     fn spots(&self, x: &Ctx) -> Vec<Spot> { if self.now.is_some() { vec![Spot { r: Deck::of(x.size()).all(), act: Act::Media("playpause") }] } else { vec![] } }
     fn took(&mut self, a: &Act, x: &Ctx) {
@@ -312,10 +327,11 @@ mod tests {
         let (i, plays, waits) = (item("s"), data(Some(song(10, true)), false), data(Some(song(12, false)), false));
         let mut r = Record::default();
         r.hear(&at(&i, &plays, 1000));
-        assert_eq!((r.turned(1000), r.turned(1900), r.next(&at(&i, &plays, 1900))), (0., 180., Some(1950)));
-        assert!(r.key(&at(&i, &plays, 1900)) != r.key(&at(&i, &plays, 1950)));
+        assert_eq!((r.turned(1000), r.turned(1900), r.next(&at(&i, &plays, 1900)), r.moves(&at(&i, &plays, 1900))), (0., 180., Some(2000), Some(Deck::of("s").all())));
+        assert!(r.key(&at(&i, &plays, 1900)) == r.key(&at(&i, &plays, 1950)) && r.key(&at(&i, &plays, 1900)) != r.key(&at(&i, &plays, 2010)), "the disc is not in it, the arm is");
         r.hear(&at(&i, &waits, 2000));
         assert_eq!((r.turned(2000), r.turned(99_000), r.next(&at(&i, &waits, 2000))), (200., 200., None), "it stays as it was");
+        assert_eq!(r.moves(&at(&i, &waits, 2000)), None);
         assert_eq!(r.key(&at(&i, &waits, 2000)), r.key(&at(&i, &waits, 9000)));
         r.hear(&at(&i, &plays, 9000));
         assert_eq!((r.turned(9000), r.turned(9100)), (200., 220.));
@@ -331,16 +347,16 @@ mod tests {
         let mut r = Record::default();
         r.hear(&at(&i, &d, 1000));
         r.hear(&at(&i, &d, 10_900));
-        assert!(r.next(&at(&i, &d, 10_900)).is_some());
+        assert_eq!((r.next(&at(&i, &d, 10_900)), r.moves(&at(&i, &d, 10_900)).is_some()), (Some(11_000), true));
         r.hear(&at(&i, &d, 11_000));
-        assert_eq!(r.next(&at(&i, &d, 11_000)), None);
+        assert_eq!((r.next(&at(&i, &d, 11_000)), r.moves(&at(&i, &d, 11_000))), (None, None));
         // From the beginning, and a station that has no end.
         d.status = Some(Status { media: Some(song(0, true)), ..Default::default() });
         r.hear(&at(&i, &d, 60_000));
-        assert!(r.next(&at(&i, &d, 60_000)).is_some());
+        assert!(r.moves(&at(&i, &d, 60_000)).is_some());
         d.status = Some(Status { media: Some(Media { long: 0, ..song(0, true) }), ..Default::default() });
         let mut r = Record::default();
-        for ms in [1000, 9_000_000] { r.hear(&at(&i, &d, ms)); assert!(r.next(&at(&i, &d, ms)).is_some()); }
+        for ms in [1000, 9_000_000] { r.hear(&at(&i, &d, ms)); assert!(r.moves(&at(&i, &d, ms)).is_some() && r.next(&at(&i, &d, ms)).is_none()); }
     }
     #[test]
     fn a_press_shows_at_once() {
@@ -374,7 +390,7 @@ mod tests {
             let first = t.elapsed();
             let look = Look::new(Wish { dark: true, ..Default::default() }, 0., None);
             // With `EndDraw`, which does the work; the same without the card is taken off.
-            let time = |n: i64| { let t = std::time::Instant::now(); render(344., 164., 1.5, |c| for k in 0..n { draw(&r, c, &at(&i, &d, 1000 + k * FRAME), &look); }); t.elapsed().as_secs_f64() * 1000. };
+            let time = |n: i64| { let t = std::time::Instant::now(); render(344., 164., 1.5, |c| for k in 0..n { draw(&r, c, &at(&i, &d, 1000 + k * 50), &look); }); t.elapsed().as_secs_f64() * 1000. };
             time(1);
             let (none, many) = (time(0), time(200));
             println!("{size}: made in {:.1} ms, then {:.3} ms for each picture", first.as_secs_f64() * 1000., (many - none) / 200.);
