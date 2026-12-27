@@ -21,7 +21,7 @@ use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClassNameW, GetWin
 
 /// `size`: s | m | l. `place`: desk | side. `x`, `y`: board units (90 css px) from the upper left corner, only for the desktop.
 /// `opt`: what the kind keeps for itself, such as the city of a clock or the words of a note.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct Item { pub id: String, pub kind: String, pub size: String, pub place: String, pub x: i32, pub y: i32, #[serde(default)] pub opt: Value }
 /// `done`: 0, or the unix time it was ticked off.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

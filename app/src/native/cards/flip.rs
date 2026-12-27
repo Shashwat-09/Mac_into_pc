@@ -26,11 +26,11 @@ fn plan(size: &str) -> Plan {
     }
 }
 /// The words of one leaf, whose box is `r`. The middle of the figures lies on the middle of the leaf, so that the gap cuts them in halves.
-fn write(c: &mut Canvas, p: &Plan, r: R, (figures, half): &Said, k: Colour) {
+fn write(c: &mut Canvas, p: &Plan, r: R, (figures, half): &Said, k: Colour, mark: f32) {
     let font = Font::new(p.size, 600).cut(Cut::Board).em(0.);
     let high = p.size * 1.2;
     c.text(figures, &font, R::new(r.x, r.y + (r.h - high) / 2. + p.size * LOW, r.w, high), k, Align::Centre);
-    if !half.is_empty() { c.text(half, &Font::new(p.mark, 600).cut(Cut::Board).em(0.02), R::new(r.x + 9., r.bottom() - 21., r.w / 2., 14.), k.a(k.a * 0.8), Align::Left); }
+    if !half.is_empty() { c.text(half, &Font::new(p.mark, 600).cut(Cut::Board).em(0.02), R::new(r.x + 9., r.bottom() - 21., r.w / 2., 14.), k.a(k.a * mark), Align::Left); }
 }
 /// So far above the middle of its line stands the middle of a figure, in parts of its size.
 const LOW: f32 = 0.0625;
@@ -56,14 +56,15 @@ impl Flip {
 }
 
 /// The colours of a leaf.
-struct Skin { up: [Colour; 2], down: [Colour; 2], ink: Colour, shade: Colour, light: Colour, pin: Colour, bed: Colour, edge: Option<Colour> }
+struct Skin { up: [Colour; 2], down: [Colour; 2], ink: Colour, shade: Colour, light: Colour, pin: Colour, bed: Colour, edge: Option<Colour>, mark: f32 }
 fn skin(l: &Look) -> Skin {
-    if l.forced.is_some() { return Skin { up: [l.plate; 2], down: [l.plate; 2], ink: l.ink, shade: Colour::CLEAR, light: Colour::CLEAR, pin: l.ink, bed: l.plate, edge: Some(l.ink) }; }
-    if l.mono { return Skin { up: [WHITE.a(0.2), WHITE.a(0.14)], down: [WHITE.a(0.16), WHITE.a(0.12)], ink: WHITE, shade: BLACK.a(0.2), light: WHITE.a(0.2), pin: WHITE.a(0.6), bed: Colour::CLEAR, edge: None }; }
+    if l.forced.is_some() { return Skin { up: [l.plate; 2], down: [l.plate; 2], ink: l.ink, shade: Colour::CLEAR, light: Colour::CLEAR, pin: l.ink, bed: l.plate, edge: Some(l.ink), mark: 1. }; }
+    // Smoked, not white: over a bright picture the small letters would not be read on a lighter leaf.
+    if l.mono { return Skin { up: [BLACK.a(0.2), BLACK.a(0.26)], down: [BLACK.a(0.24), BLACK.a(0.3)], ink: WHITE, shade: BLACK.a(0.3), light: WHITE.a(0.22), pin: WHITE.a(0.6), bed: Colour::CLEAR, edge: None, mark: 1. }; }
     // By day the leaves are as dark as the ink and the figures as light as the plate.
     let (leaf, ink) = if l.dark { (l.plate.mix(WHITE, 0.085), l.ink) } else { (l.ink.mix(l.plate, 0.05), l.plate) };
     let lit = |k: f32| leaf.mix(WHITE, k);
-    Skin { up: [lit(0.05), lit(0.)], down: [lit(0.035), lit(0.015)], ink, shade: BLACK.a(0.35), light: WHITE.a(0.1), pin: lit(0.3), bed: leaf.mix(BLACK, 0.5), edge: None }
+    Skin { up: [lit(0.05), lit(0.)], down: [lit(0.035), lit(0.015)], ink, shade: BLACK.a(0.35), light: WHITE.a(0.1), pin: lit(0.3), bed: leaf.mix(BLACK, 0.5), edge: None, mark: 0.8 }
 }
 
 /// One half of a leaf, pressed to `k` of its height towards the middle line; of it only what lies between y0 and y1 is seen.
@@ -79,7 +80,7 @@ fn half(c: &mut Canvas, p: &Plan, s: &Skin, r: R, h: &Half) {
     let stops = if h.upper { [(0., a), (0.5, z)] } else { [(0.5, a), (1., z)] };
     c.gradient(flat, p.round, 180., &stops);
     if let Some(e) = s.edge { c.stroke(flat, p.round, 1., e); }
-    match h.pic { Some(i) => { c.crisp(false); c.image_mask(i, flat, s.ink); c.crisp(true); } None => write(c, p, r, h.said, s.ink) }
+    match h.pic { Some(i) => { c.crisp(false); c.image_mask(i, flat, s.ink); c.crisp(true); } None => write(c, p, r, h.said, s.ink, s.mark) }
     if h.dim > 0. { c.fill(flat, p.round, BLACK.a(h.dim)); }
     // The free edge of a leaf on its way catches the light.
     if h.wider > 0. { let one = hair(c, 1.); c.fill(R::new(flat.x + p.round, if h.upper { y0 } else { y1 - one }, flat.w - 2. * p.round, one), 0., s.light); }
@@ -99,7 +100,7 @@ impl Card for Flip {
         let pics = [0, 1].map(|i| (old[i] != new[i]).then(|| {
             let r = p.leaves[i];
             let own = R::new(0., 0., near(r.right()) - near(r.x), near(r.bottom()) - near(r.y));
-            [&old[i], &new[i]].map(|w| vt_draw::render(own.w, own.h, x.scale, |c| { c.crisp(true); write(c, &p, own, w, WHITE); }))
+            [&old[i], &new[i]].map(|w| vt_draw::render(own.w, own.h, x.scale, |c| { c.crisp(true); write(c, &p, own, w, WHITE, 0.8); }))
         }));
         self.fall = Some(Fall { since: x.now.ms, size: x.size().to_owned(), scale: x.scale, pics: RefCell::new(pics) });
     }

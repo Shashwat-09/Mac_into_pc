@@ -308,7 +308,7 @@ export default async function notes(ctx) {
   const reach = (card) => { card.tabIndex = card.querySelector(CONTROL) ? -1 : 0; };
   function seatOf(item) {
     const w = store.mount(item, { side: true, save, say: (text) => tellBy(item.id, text), options: choose }), seat = el("div", { class: "seat flat", "data-size": item.size, "data-flip": "w" + item.id }, w.node);
-    w.node.dataset.row = ""; w.node.dataset.key = "w" + item.id; reach(w.node);
+    w.node.dataset.row = ""; w.node.dataset.key = "w" + item.id; reach(w.node); w.node.addEventListener("parts", () => reach(w.node));
     return { w, seat, late: false };
   }
   /** The list has changed, here or on the desktop: what is there stays as it is and only goes to its new place. */

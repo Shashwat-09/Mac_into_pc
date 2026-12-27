@@ -6,11 +6,15 @@ use vt_draw::{render, Align, Canvas, Colour, Cut, Image, Name, Role, R};
 
 const PAPER: Colour = Colour::hex(0xfcfbf8);
 const PEN: Colour = Colour::hex(0x3b3833);
+const MOST: u32 = 8;
+const REST: i64 = 5 * 60_000;
 
 #[derive(Default)]
 pub struct Instant {
     /// What the order was made for, and the pictures from this turn on.
     from: u64, order: Vec<String>, bad: HashSet<String>,
+    /// How many could not be read one after the other, and until when nothing is asked for any more: a drive that is away would be asked for all of them.
+    fails: u32, rest: Option<i64>,
     /// The picture in the frame, and the one that is waited for.
     now: Option<String>, next: Option<String>,
     /// The photo as it lies there, and what it was made of. `grey`: for clear glass.
@@ -111,7 +115,7 @@ impl Instant {
     /// The picture that a click opens: the one that shows, or the one that will.
     fn opens(&self) -> Option<&String> { self.now.as_ref().or(self.next.as_ref()) }
     fn choose_at(size: &str) -> R { let (w, h) = super::board::css(size); R::new((w - 136.) / 2., h / 2. + 18., 136., 28.) }
-    fn drop_all(&mut self) { *self = Instant { from: self.from, bad: std::mem::take(&mut self.bad), ..Default::default() }; }
+    fn drop_all(&mut self) { *self = Instant { from: self.from, order: std::mem::take(&mut self.order), bad: std::mem::take(&mut self.bad), fails: self.fails, rest: self.rest, ..Default::default() }; }
 }
 impl Card for Instant {
     fn dress(&self, x: &Ctx, l: &mut Look) { soft::dress(x, l, "paper"); }
@@ -127,17 +131,21 @@ impl Card for Instant {
     fn hear(&mut self, x: &Ctx) {
         let list = match x.d.photos.get(x.word("folder")) { None => return self.wait(x), Some(None) => return self.drop_all(), Some(Some(l)) => l };
         let from = hash(&(list, x.word("folder"), Instant::turn(x)));
-        if self.from != from { (self.from, self.order) = (from, order(list, &x.item.id, Instant::turn(x))); self.bad.clear(); }
+        if self.from != from { (self.from, self.order, self.fails, self.rest) = (from, order(list, &x.item.id, Instant::turn(x)), 0, None); self.bad.clear(); }
         self.next = None;
-        while let Some(p) = self.order.iter().find(|p| !self.bad.contains(*p)).cloned() {
+        let ms = x.now.ms;
+        if self.rest.is_some_and(|t| ms >= t || ms < t - REST) { (self.rest, self.fails) = (None, 0); if self.bad.len() >= self.order.len() { self.bad.clear(); } }
+        while self.rest.is_none() {
+            let Some(p) = self.order.iter().find(|p| !self.bad.contains(*p)).cloned() else { self.rest = Some(ms + REST); break };
             if self.fits(x, &p) { self.now = Some(p); return; }
             match x.d.pics.get(&Instant::want(x, &p)) {
                 None => { self.next = Some(p); return self.wait(x); }
                 Some(Some(_)) => return self.make(x, Some(p)),
-                Some(None) => { self.bad.insert(p); }
+                Some(None) => { self.bad.insert(p); self.fails += 1; if self.fails >= MOST { self.rest = Some(ms + REST); } }
             }
         }
-        self.drop_all();
+        // Nothing new for now. The photo that lies there stays when it is one of this folder.
+        if self.shape != Instant::shape(x) || self.now.as_ref().is_none_or(|p| !self.order.contains(p)) { self.drop_all(); }
     }
     fn paint(&self, c: &mut Canvas, x: &Ctx, l: &Look) {
         let (w, h) = super::board::css(x.size());
@@ -166,7 +174,8 @@ impl Card for Instant {
     fn next(&self, x: &Ctx) -> Option<i64> {
         // Zones are not all apart by whole hours: the minutes of this clock count.
         let t = &x.now.t;
-        Some(if x.word("every") == "day" { when::midnight(t, 1) } else { x.now.ms - x.now.ms.rem_euclid(1000) + (3600 - i64::from(t.min * 60 + t.s)) * 1000 })
+        let turn = if x.word("every") == "day" { when::midnight(t, 1) } else { x.now.ms - x.now.ms.rem_euclid(1000) + (3600 - i64::from(t.min * 60 + t.s)) * 1000 };
+        Some(self.rest.map_or(turn, |r| r.max(x.now.ms + 1000).min(turn)))
     }
     /// The source is needed only until the photo is made of it.
     fn wants(&self, x: &Ctx) -> Vec<Want> { self.next.iter().map(|p| Instant::want(x, p)).collect() }
@@ -255,6 +264,54 @@ mod tests {
             assert!(d.pics.is_empty() && f.wants(&x).is_empty(), "the source is given back");
             assert_eq!(f.spots(&x), [Spot { r: R::new(0., 0., 164., 164.), act: Act::Look(f.now.clone().unwrap(), "This picture could not be opened.".into()) }]);
         }
+    }
+    /// One hour on the desktop, minute by minute. Gives how many pictures were asked for.
+    fn hour(f: &mut Instant, item: &Item, d: &mut Data, h: u32, good: impl Fn(u32, &str) -> bool) -> usize {
+        let mut asked = 0;
+        for min in 0..60 {
+            loop {
+                let x = at(item, d, 0, h);
+                let t = Wall { min, s: 0, ..x.now.t };
+                let x = Ctx { now: Now { ms: when::moment(&t), t }, ..x };
+                f.hear(&x);
+                assert!(f.next(&x).unwrap() > x.now.ms, "never at once again");
+                let w = f.wants(&x);
+                if w.is_empty() { break; }
+                for w in w { asked += 1; let Want::Photo { path, .. } = &w else { panic!() }; let i = good(min, path).then(|| Pic::new(some())); d.pics.insert(w, i); }
+            }
+            d.pics.clear();
+        }
+        asked
+    }
+    #[test]
+    fn a_drive_that_is_away_is_not_asked_for_everything() {
+        let (item, l) = (card("w1", "s", Value::Null), (0..500).map(|i| format!("E:\\{i}.jpg")).collect::<Vec<_>>());
+        let (mut f, mut d) = (Instant::default(), data(Some(l)));
+        assert_eq!(hour(&mut f, &item, &mut d, 9, |_, _| true), 1);
+        let old = f.now.clone().unwrap();
+        // Away for a whole hour: eight at a time, every five minutes, and the old photo stays.
+        assert_eq!((hour(&mut f, &item, &mut d, 10, |_, _| false), f.now.as_ref()), (12 * 8, Some(&old)));
+        // Away for three minutes: five minutes later there is a new one.
+        assert_eq!(hour(&mut f, &item, &mut d, 11, |min, _| min > 2), 9);
+        assert!(f.now.is_some_and(|p| p != old) && f.rest.is_none());
+    }
+    #[test]
+    fn a_few_pictures_come_back_with_their_drive() {
+        let item = card("w1", "s", Value::Null);
+        let (mut f, mut d) = (Instant::default(), data(Some(three())));
+        assert_eq!(hour(&mut f, &item, &mut d, 9, |min, _| min > 11), 3 * 3 + 1);
+        assert!(f.now.is_some());
+        // Another folder in which nothing can be read: the photo of the old one goes.
+        d.photos.insert(String::new(), Some(vec!["C:\\x\\none.jpg".into()]));
+        hour(&mut f, &item, &mut d, 10, |_, _| false);
+        assert_eq!(f.why(&at(&item, &d, 0, 10)), Some("These pictures cannot be shown."));
+        // The folder itself is gone for a while, within the same hour.
+        let l = d.photos.insert(String::new(), None).unwrap();
+        f.hear(&at(&item, &d, 0, 10));
+        assert_eq!(f.why(&at(&item, &d, 0, 10)), Some("The folder cannot be read."));
+        d.photos.insert(String::new(), l);
+        hour(&mut f, &item, &mut d, 10, |_, _| true);
+        assert!(f.now.is_some());
     }
     #[test]
     fn made_once_and_again_only_when_it_looks_different() {

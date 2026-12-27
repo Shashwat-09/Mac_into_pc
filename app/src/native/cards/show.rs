@@ -1,16 +1,17 @@
 //! A card as a picture, for the pages: the gallery, the column of Notification Center and the desktop while it is edited show the kinds of
 //! `DRAWN` this way, so each of them is drawn only once, here. ui/widgets/faces/drawn.js is the other half.
 use super::{face, kit::*, live, run, sample, when::{self, Now}};
-use crate::{native::{desk::{self, Why}, hud::{asked, glass}, pics}, settings::{Skin, Theme}, state::{lock, AppState}, weather::weather_now, widgets::{self, Item}};
+use crate::{native::{desk::Why, hud::{asked, glass}, pics}, settings::{Skin, Theme}, state::{lock, AppState}, weather::weather_now, widgets::{self, Item}};
 use serde::Serialize;
 use std::{io::Cursor, sync::{mpsc::{channel, RecvTimeoutError, Sender}, Mutex}, time::Duration};
 use tauri::{async_runtime::{block_on, spawn_blocking}, AppHandle, Manager};
-use vt_draw::{Image, Role};
+use vt_draw::{Image, Role, R};
 
 /// The kinds that have no drawing of their own on the pages.
 pub const DRAWN: [&str; 9] = ["record", "moon", "daylight", "flip", "year", "instant", "words", "date", "water"];
+/// `look`: the picture that a press opens. The page hands it back, so it is the one that was seen, whatever came into the folder since.
 #[derive(Debug, Serialize)]
-pub struct Part { button: bool, r: [f32; 4], text: String }
+pub struct Part { button: bool, r: [f32; 4], text: String, look: Option<String> }
 /// `next`: unix ms at which something else will show.
 #[derive(Debug, Serialize)]
 pub struct Shown { image: String, next: Option<i64>, parts: Vec<Part> }
@@ -36,10 +37,13 @@ fn at_the_easel(mut job: Job) {
         vt_draw::forget();
     });
 }
+const SORRY: &str = "This widget cannot be shown right now.";
+const NEWER: &str = "This widget belongs to a newer Mac_into_pc.";
+/// Nothing here may wait for a disk, a server or a person: all the cards of all pages would stand still. Such things are done `aside`.
 async fn drawn<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
-    const SORRY: &str = "This widget cannot be shown right now.";
     spawn_blocking(move || { let (s, r) = channel(); at_the_easel(Box::new(move || { let _ = s.send(f()); })); r.recv().map_err(|_| SORRY.to_string())? }).await.map_err(|_| SORRY.to_string())?
 }
+async fn aside<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> { spawn_blocking(f).await.map_err(|_| SORRY.to_string()) }
 
 fn data(app: &AppHandle, item: &Item, own: bool) -> (Data, Wish) {
     let st = app.state::<AppState>();
@@ -67,26 +71,36 @@ fn picture(app: &AppHandle, w: &Want, scale: f32) -> Option<Image> {
         _ => None,
     }
 }
-fn show(app: &AppHandle, item: &Item, mono: bool, scale: f32, own: bool) -> Result<Shown, String> {
-    let mut f = face(&item.kind).filter(|_| DRAWN.contains(&item.kind.as_str())).ok_or("This widget belongs to a newer Mac_into_pc.")?;
-    let (mut d, wish) = data(app, item, own);
-    let (now, scale) = (if own { Now::here() } else { sample::now() }, scale.clamp(0.5, 4.));
-    let l = Look::new(Wish { mono: mono && wish.forced.is_none(), ..wish }, 0., None);
-    for _ in 0..3 {
-        let x = Ctx { item, d: &d, now, mouse: None, press: None, scale };
-        f.hear(&x);
-        let new: Vec<Want> = f.wants(&x).into_iter().filter(|w| !d.pics.contains_key(w)).collect();
-        if new.is_empty() { break; }
-        for w in new { let i = if own { picture(app, &w, scale) } else { sample::pic(&w, scale) }; d.pics.insert(w, i.map(Pic::new)); }
+/// So often a card may ask for pictures: Instant Photo gives up after eight that cannot be read.
+const ROUNDS: usize = 10;
+/// A card that has heard everything and has its pictures, for `then` at the easel. Gives back what it was told, too.
+async fn settled<T: Send + 'static>(app: &AppHandle, item: &Item, scale: f32, own: bool, then: impl Fn(&dyn Card, &Ctx, Wish) -> Result<T, String> + Clone + Send + 'static) -> Result<(Data, T), String> {
+    if !DRAWN.contains(&item.kind.as_str()) { return Err(NEWER.into()); }
+    let now = if own { Now::here() } else { sample::now() };
+    let (a, i) = (app.clone(), item.clone());
+    let (mut d, wish) = aside(move || data(&a, &i, own)).await?;
+    for round in 0.. {
+        let (item, then) = (item.clone(), then.clone());
+        let (back, found) = drawn(move || {
+            let mut f = face(&item.kind).ok_or(NEWER)?;
+            loop {
+                let x = Ctx { item: &item, d: &d, now, mouse: None, press: None, scale };
+                f.hear(&x);
+                let new: Vec<Want> = f.wants(&x).into_iter().filter(|w| !d.pics.contains_key(w)).collect();
+                if new.is_empty() || round == ROUNDS { let t = then(f.as_ref(), &x, wish)?; return Ok((d, Ok(t))); }
+                if own { return Ok((d, Err(new))); }
+                for w in new { let i = sample::pic(&w, scale); d.pics.insert(w, i.map(Pic::new)); }
+            }
+        }).await?;
+        d = back;
+        match found {
+            Ok(t) => return Ok((d, t)),
+            Err(new) => { let a = app.clone(); d = aside(move || { for w in new { let i = picture(&a, &w, scale); d.pics.insert(w, i.map(Pic::new)); } d }).await?; }
+        }
     }
-    let x = Ctx { item, d: &d, now, mouse: None, press: None, scale };
-    f.hear(&x);
-    let (w, h) = super::board::css(&item.size);
-    // The glass itself is made by the page: it knows what lies under it.
-    let i = vt_draw::render(w, h, scale, |c| if l.mono { bare(f.as_ref(), c, &x, &l) } else { draw(f.as_ref(), c, &x, &l) });
-    let parts = f.names(&x).into_iter().filter(|n| !n.text.is_empty()).map(|n| Part { button: n.role != Role::Text && n.role != Role::Image, r: [n.r.x, n.r.y, n.r.w, n.r.h], text: n.text }).collect();
-    Ok(Shown { image: url(&i)?, next: f.next(&x), parts })
+    Err(SORRY.into())
 }
+fn hit(f: &dyn Card, c: &Ctx, x: f32, y: f32) -> Option<Act> { f.spots(c).into_iter().rev().find(|s| s.r.has(x, y)).map(|s| s.act) }
 /// As a png in a data url.
 fn url(i: &Image) -> Result<String, String> {
     let mut rgba = i.bits().to_vec();
@@ -98,20 +112,39 @@ fn url(i: &Image) -> Result<String, String> {
 
 /// `mono`: for clear glass, which the page puts under it. `sample`: for the gallery, with something in it whatever is on this PC.
 #[tauri::command]
-pub async fn widget_card(app: AppHandle, item: Item, mono: bool, scale: f32, sample: bool) -> Result<Shown, String> { drawn(move || show(&app, &item, mono, scale, !sample)).await }
+pub async fn widget_card(app: AppHandle, item: Item, mono: bool, scale: f32, sample: bool) -> Result<Shown, String> {
+    settled(&app, &item, scale.clamp(0.5, 4.), !sample, move |f, x, wish| {
+        let l = Look::new(Wish { mono: mono && wish.forced.is_none(), ..wish }, 0., None);
+        let (w, h) = super::board::css(x.size());
+        // The glass itself is made by the page: it knows what lies under it.
+        let i = vt_draw::render(w, h, x.scale, |c| if l.mono { bare(f, c, x, &l) } else { draw(f, c, x, &l) });
+        let look = |r: R| match hit(f, x, r.x + r.w / 2., r.y + r.h / 2.) { Some(Act::Look(p, _)) => Some(p), _ => None };
+        let parts = f.names(x).into_iter().filter(|n| !n.text.is_empty()).map(|n| { let button = n.role != Role::Text && n.role != Role::Image; Part { button, r: [n.r.x, n.r.y, n.r.w, n.r.h], text: n.text, look: if button { look(n.r) } else { None } } }).collect();
+        Ok(Shown { image: url(&i)?, next: f.next(x), parts })
+    }).await.map(|(_, s)| s)
+}
 
-/// A click on a card that a page shows, css px from its corner. Gives "options" when the page has to open those.
+/// A click on a card that a page shows, css px from its corner. `look`: that of the part. Gives "options" when the page has to open those.
 #[tauri::command]
-pub async fn widget_tap(app: AppHandle, id: String, x: f32, y: f32) -> Result<String, String> {
-    let item = widgets::widgets_get(app.clone()).await?.items.into_iter().find(|i| i.id == id).ok_or("This widget is not there any more.")?;
-    drawn(move || {
-        let (d, _) = data(&app, &item, true);
-        let c = Ctx { item: &item, d: &d, now: Now::here(), mouse: None, press: None, scale: 1. };
-        let mut f = face(&item.kind).ok_or("This widget belongs to a newer Mac_into_pc.")?;
-        f.hear(&c);
-        let Some(act) = f.spots(&c).into_iter().rev().find(|s| s.r.has(x, y)).map(|s| s.act) else { return Ok(String::new()) };
-        match &act { Act::Edit(Why::Options(_)) => return Ok("options".into()), Act::Edit(w) => { desk::edit(&app, w.clone()); return Ok(String::new()); } _ => {} }
-        let (m, k) = vt_win::primary_monitor();
-        run::perform(&app, &act, None, item.clone(), f64::from(m.w) / k).map(|()| String::new()).map_err(|e| run::sentence(&e, &act))
-    }).await
+pub async fn widget_tap(app: AppHandle, id: String, x: f32, y: f32, look: Option<String>) -> Result<String, String> {
+    let item = run::newest(app.clone(), id).await?;
+    let act = if let Some(p) = look { Act::Look(p, "This picture could not be opened.".into()) } else {
+        let (d, act) = settled(&app, &item, 1., true, move |f, c, _| Ok(hit(f, c, x, y))).await?;
+        let Some(act) = act else { return Ok(String::new()) };
+        if matches!(act, Act::Keep(_)) {
+            // Read, counted and written in one step, and at the easel, where one comes after the other: two quick clicks are two glasses.
+            return drawn(move || {
+                let item = block_on(run::newest(app.clone(), item.id))?;
+                let mut f = face(&item.kind).ok_or(NEWER)?;
+                let c = Ctx { item: &item, d: &d, now: Now::here(), mouse: None, press: None, scale: 1. };
+                f.hear(&c);
+                let Some(act @ Act::Keep(_)) = hit(f.as_ref(), &c, x, y) else { return Ok(String::new()) };
+                run::perform(&app, &act, None, item.clone(), 0.).map(|()| String::new()).map_err(|e| run::sentence(&e, &act))
+            }).await;
+        }
+        act
+    };
+    if let Act::Edit(Why::Options(_)) = &act { return Ok("options".into()); }
+    let (m, k) = vt_win::primary_monitor();
+    aside(move || run::perform(&app, &act, None, item, f64::from(m.w) / k).map(|()| String::new()).map_err(|e| run::sentence(&e, &act))).await?
 }

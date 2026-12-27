@@ -198,7 +198,7 @@ Five switches, all on by default: `caps`, `folders`, `desktop`, `hud`, `glassy`.
 
 ## Kinds that the app draws for the pages too
 - `record` `moon` `daylight` `flip` `year` `instant` `words` `date` `water` (app/src/native/cards/show.rs, `DRAWN`) have no drawing on the pages: ui/widgets/faces/drawn.js asks for a picture. Colours: app/src/native/cards/soft.rs, option `colour`.
-- Commands: `widget_card {item, mono, scale, sample}` -> {image: png as data url, next: unix ms or null, parts: [{button, r: [x, y, w, h] in css px, text}]}; `sample`: for the gallery, with something in it whatever is on this PC. `widget_tap {id, x, y}` -> "options" when the page has to open those, else "".
+- Commands: `widget_card {item, mono, scale, sample}` -> {image: png as data url, next: unix ms or null, parts: [{button, r: [x, y, w, h] in css px, text, look: the picture that a press opens, or null}]}; `sample`: for the gallery, with something in it whatever is on this PC. `widget_tap {id, x, y, look}` (`look`: that of the part) -> "options" when the page has to open those, else "".
 
 ## More kinds
 - Kinds `events` (s m l), `files` (m l), `rates` (s m l), `screen` (s m l), `shortcuts` (s m l): ui/widgets/faces/<kind>.js and .css. App side: app/src/widgets_more.rs, crates/vt-system/src/usage.rs.

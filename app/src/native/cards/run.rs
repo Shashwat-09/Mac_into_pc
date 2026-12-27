@@ -6,7 +6,7 @@ use crate::{
     weather::weather_now, widgets::{self, Device, Disk, Item, Reminder}, widgets_more::{self, Money}, windows_ui,
 };
 use serde_json::{json, Value};
-use std::{cell::RefCell, collections::{HashMap, HashSet}, path::Path, sync::{atomic::{AtomicBool, AtomicI64, Ordering::SeqCst}, Mutex}};
+use std::{cell::{Cell, RefCell}, collections::{HashMap, HashSet}, path::Path, sync::{atomic::{AtomicBool, AtomicI64, Ordering::SeqCst}, Mutex}};
 use tauri::{async_runtime::block_on, AppHandle, Manager};
 use vt_draw::{menu, Canvas, Colour, Cursor, Face, Image, Input, Look2, Name, Role, Sheet, R};
 use vt_system::usage::ScreenTime;
@@ -24,6 +24,10 @@ const GOES: f64 = 160.;
 const FAR: f32 = 4.;
 /// A second click on the same thing within this time starts nothing again.
 const DOUBLE: i64 = 500;
+/// After so many tries, five minutes apart, a folder is gone.
+const AWAY: u32 = 3;
+/// No movement of a card lasts longer, ms. One that still wants the next frame then gets it only now and then.
+const RUSH: i64 = 4000;
 
 // ---------- what is asked for, and how often ----------
 /// Asked again after `every` while a card that needs it is there and can be seen, never otherwise.
@@ -310,6 +314,8 @@ pub(super) struct One {
     r: R,
     mouse: Option<(f32, f32)>, press: Option<Press>, lifted: bool, hot: Option<usize>, clicked: Option<(Act, i64)>,
     glide: Option<(R, f64)>, comes: Option<f64>, goes: Option<f64>, shown: bool,
+    /// Since when it wants one frame after the other, unix ms.
+    rush: Cell<Option<i64>>,
 }
 impl One {
     /// Both sheets to a place, css px.
@@ -330,6 +336,8 @@ pub(super) struct Engine {
     room: Option<(f32, f32)>, screen: (Rect, f32), front: bool, dark: bool, wish: Wish, seen: bool, editing: bool, known: bool,
     paper: Option<Image>, shade: Option<Shade>, papering: bool,
     fetching: HashSet<Want>, stale: HashSet<Want>, late: HashMap<Want, (usize, i64)>, icons: u64,
+    /// How often a folder with pictures could not be read, one time after the other.
+    away: HashMap<String, u32>,
     /// The outline while a card is dragged, and where it would land.
     spot: Option<(Sheet<()>, f32, f32)>, to: Option<At>, tries: u32,
     /// When the one clock rings, unix ms. None: it does not run.
@@ -343,7 +351,7 @@ impl Engine {
         let d = Data { week: when::week(&language), language, settings, ..Default::default() };
         let mut e = Engine {
             root, d, front, dark, items: vec![], others: vec![], cards: HashMap::new(), asks: Asks::default(), room: None, screen: (Rect { x: 0, y: 0, w: 0, h: 0 }, 1.), wish: Wish::default(), seen: true, editing: false, known: false,
-            paper: None, shade: None, papering: false, fetching: HashSet::new(), stale: HashSet::new(), late: HashMap::new(), icons: 0, spot: None, to: None, tries: 0, rings: None, app: app.clone(),
+            paper: None, shade: None, papering: false, fetching: HashSet::new(), stale: HashSet::new(), late: HashMap::new(), icons: 0, away: HashMap::new(), spot: None, to: None, tries: 0, rings: None, app: app.clone(),
         };
         e.world();
         e.icons = e.icon_turn();
@@ -453,7 +461,8 @@ impl Engine {
             (_, Answer::Screen(s)) => self.d.screen = Some(s),
             (_, Answer::Rates(m)) => self.d.rates = m,
             (What::Files(p), Answer::Files(l)) => { if l.is_ok() || !self.d.files.get(&p).is_some_and(Result::is_ok) { self.d.files.insert(p, l); } }
-            (What::Photos(p), Answer::Photos(l)) => { if l.is_some() || !self.d.photos.contains_key(&p) { self.d.photos.insert(p, l); } }
+            // A drive that is away for a moment takes nothing off the desktop; one that stays away is told.
+            (What::Photos(p), Answer::Photos(l)) => { let n = if l.is_some() { 0 } else { self.away.get(&p).map_or(1, |n| n + 1) }; if n == 0 || n >= AWAY || !self.d.photos.contains_key(&p) { self.d.photos.insert(p.clone(), l); } self.away.insert(p, n); }
             (What::Calendar(s), Answer::Calendar(l)) => self.d.calendars.entry(s).or_default().took(now.ms, now.t.day(), l),
             _ => {}
         }
@@ -504,7 +513,7 @@ impl Engine {
                 under.lean(true);
                 if i.kind == "notes" { sheet.cursor(Cursor::Text); }
                 let face = face(&i.kind).unwrap_or_else(|| Box::new(Newer));
-                self.cards.insert(i.id.clone(), One { item: i.clone(), face, sheet, under, key: None, r, mouse: None, press: None, lifted: false, hot: None, clicked: None, glide: None, comes: None, goes: None, shown: false });
+                self.cards.insert(i.id.clone(), One { item: i.clone(), face, sheet, under, key: None, r, mouse: None, press: None, lifted: false, hot: None, clicked: None, glide: None, comes: None, goes: None, shown: false, rush: Cell::new(None) });
                 true
             }
             Err(e) => { log(&format!("a widget has no window: {e}")); false }
@@ -523,12 +532,13 @@ impl Engine {
 
         // What is asked for.
         let wanted: HashSet<What> = self.cards.values().flat_map(|o| What::of(&o.item)).collect();
-        let (calendars, photos) = (&self.d.calendars, &self.d.photos);
+        self.away.retain(|p, _| wanted.contains(&What::Photos(p.clone())));
+        let (calendars, photos, away) = (&self.d.calendars, &self.d.photos, &self.away);
         let day = now.t.day();
         let (due, look) = self.asks.due(&wanted, now.ms, |w, last| match w {
             What::Calendar(s) => calendars.get(s).map_or(now.ms, |c| if c.due(now.ms, day) { now.ms } else { c.next() }),
             // Mixed anew every day; an empty folder may have got some meanwhile.
-            What::Photos(f) => { let some = photos.get(f).is_some_and(|l| l.as_ref().is_some_and(|l| !l.is_empty())); if some { when::midnight(&when::local(last), 1) } else { last + 5 * MIN } }
+            What::Photos(f) => { let some = away.get(f).is_none_or(|n| *n == 0) && photos.get(f).is_some_and(|l| l.as_ref().is_some_and(|l| !l.is_empty())); if some { when::midnight(&when::local(last), 1) } else { last + 5 * MIN } }
             w => last + w.every(),
         });
         if let Some(t) = look { soon(t); }
@@ -612,7 +622,8 @@ impl Engine {
         if o.lifted { c.zoom(1.03, o.r.w / 2., o.r.h / 2.); }
         let x = ctx(&o.item, &self.d, now, o.mouse, o.press.filter(|_| !o.lifted).map(|p| p.at), k);
         draw(o.face.as_ref(), c, &x, &l);
-        more || o.face.next(&x).is_some_and(|n| n - now.ms < 5)
+        let fast = o.face.next(&x).is_some_and(|n| n - now.ms < 5);
+        more || rushes(&o.rush, fast, now.ms)
     }
 
     // ---------- the mouse ----------
@@ -803,6 +814,10 @@ impl Engine {
         }
     }
 }
+fn rushes(since: &Cell<Option<i64>>, fast: bool, ms: i64) -> bool {
+    since.set(if fast { since.get().filter(|s| *s <= ms).or(Some(ms)) } else { None });
+    since.get().is_some_and(|s| ms - s < RUSH)
+}
 /// Where the window of a card lies: physical px, with the room for its shadow.
 fn px((m, k): (Rect, f32), r: R, rim: Rim) -> (i32, i32, i32, i32) {
     let n = |v: f32| v.round() as i32;
@@ -836,6 +851,8 @@ pub(super) fn sentence(e: &str, a: &Act) -> String {
         Act::Tick(_) => "The reminder could not be changed.".into(), Act::Folder => "That window did not open. Try again.".into(), Act::Tasks => native::menubar::NO_TASKS.into(), _ => "That did not work. Try again.".into(),
     }
 }
+/// The card as it is kept right now.
+pub(super) async fn newest(app: AppHandle, id: String) -> Result<Item, String> { widgets::widgets_get(app).await?.items.into_iter().find(|i| i.id == id).ok_or_else(|| "This widget is not there any more.".into()) }
 /// What a click does, on a thread of its own: the functions behind the commands that the page called.
 pub(super) fn perform(app: &AppHandle, act: &Act, reminder: Option<Reminder>, item: Item, wide: f64) -> Result<(), String> {
     let own = app.clone();
@@ -856,12 +873,14 @@ pub(super) fn perform(app: &AppHandle, act: &Act, reminder: Option<Reminder>, it
         },
         Act::Folder => {
             let Some(path) = block_on(wallpaper::pick_file(own.clone(), "folder".into()))? else { return Ok(()) };
-            let mut item = item;
+            // The window may have been open for long: the card can stand elsewhere by now, and have other words.
+            let mut item = block_on(newest(own.clone(), item.id))?;
+            if !item.opt.is_object() { item.opt = json!({}); }
             item.opt["folder"] = json!(path);
             block_on(widgets::widgets_do(own, "put".into(), Some(item), None, None, None)).map(drop)
         }
         Act::Keep(new) => {
-            let mut item = item;
+            let mut item = block_on(newest(own.clone(), item.id))?;
             if !item.opt.is_object() { item.opt = json!({}); }
             for (k, v) in new.as_object().into_iter().flatten() { item.opt[k] = v.clone(); }
             block_on(widgets::widgets_do(own, "put".into(), Some(item), None, None, None)).map(drop)
@@ -884,6 +903,14 @@ mod tests {
     fn at<'a>(i: &'a Item, d: &'a Data) -> Ctx<'a> { ctx(i, d, Now::at(1_797_900_000_000), None, None, 1.5) }
     fn acts(i: &Item, d: &Data) -> Vec<Act> { let mut f = face(&i.kind).unwrap(); f.hear(&at(i, d)); f.spots(&at(i, d)).into_iter().map(|s| s.act).collect() }
 
+    #[test]
+    fn a_card_that_never_comes_to_rest_does_not_draw_for_ever() {
+        let c = Cell::new(None);
+        assert!(!rushes(&c, false, 0) && rushes(&c, true, 1000) && rushes(&c, true, 1000 + RUSH - 1));
+        assert!(!rushes(&c, true, 1000 + RUSH) && !rushes(&c, true, 90_000), "only now and then from here on");
+        assert!(!rushes(&c, false, 90_001) && rushes(&c, true, 90_002), "the next movement is a new one");
+        assert!(rushes(&c, true, 50), "the clock of the PC was set back");
+    }
     #[test]
     fn what_a_click_on_each_kind_does() {
         let mut d = Data::default();

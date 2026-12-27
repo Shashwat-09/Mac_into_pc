@@ -1,4 +1,5 @@
-* text=auto
+# The same line endings for everybody: some tests read the sources.
+* text=auto eol=lf
 *.ttf binary
-*.png binary
 *.ico binary
+*.png binary

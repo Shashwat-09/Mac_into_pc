@@ -188,7 +188,8 @@ impl Card for Record {
         if m != self.now.as_ref() || self.wish.is_some_and(|w| ms > w.1) { self.update(m, ms); }
         let on = self.playing();
         if on != was { self.swing = (on && known).then_some(ms); }
-        self.spin(on && !x.d.calm, ms);
+        // Some players still say that they play when the song is over.
+        self.spin(on && !x.d.calm && (self.long() <= 0. || self.pos(ms) < self.long()), ms);
         // The pictures: only when the size or the song is another one.
         let (d, made) = (Deck::of(x.size()), hash(&(x.size(), x.scale.to_bits())));
         if self.made != made || self.plate.is_none() { (self.made, self.plate, self.label) = (made, Some(plate(&d, x.scale)), None); }
@@ -323,6 +324,23 @@ mod tests {
         assert_eq!((r.turned(9500), r.next(&at(&i, &calm, 9500))), (240., None));
         r.hear(&at(&i, &data(None, false), 9600));
         assert_eq!((r.next(&at(&i, &plays, 9600)), r.spots(&at(&i, &plays, 9600)).len()), (None, 0));
+    }
+    #[test]
+    fn it_stops_when_the_song_is_over_whatever_the_player_says() {
+        let (i, mut d) = (item("m"), data(Some(song(190, true)), false));
+        let mut r = Record::default();
+        r.hear(&at(&i, &d, 1000));
+        r.hear(&at(&i, &d, 10_900));
+        assert!(r.next(&at(&i, &d, 10_900)).is_some());
+        r.hear(&at(&i, &d, 11_000));
+        assert_eq!(r.next(&at(&i, &d, 11_000)), None);
+        // From the beginning, and a station that has no end.
+        d.status = Some(Status { media: Some(song(0, true)), ..Default::default() });
+        r.hear(&at(&i, &d, 60_000));
+        assert!(r.next(&at(&i, &d, 60_000)).is_some());
+        d.status = Some(Status { media: Some(Media { long: 0, ..song(0, true) }), ..Default::default() });
+        let mut r = Record::default();
+        for ms in [1000, 9_000_000] { r.hear(&at(&i, &d, ms)); assert!(r.next(&at(&i, &d, ms)).is_some()); }
     }
     #[test]
     fn a_press_shows_at_once() {
