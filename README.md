@@ -22,6 +22,12 @@ It changes nothing until you press Start on its first screen, every part has its
 
 ![Nine of the widgets: a record player, the moon, a flip clock, daylight, an instant photo, the date, water, the year and words](docs/widgets.png)
 
+## Download
+
+[Mac_into_pc.exe](https://github.com/Shashwat-09/Mac_into_pc/releases/latest/download/Mac_into_pc.exe) for Windows 11, 64-bit. There is no installer: put the file where it can stay, and open it.
+
+The file is not signed, so Windows may warn that it does not know the publisher. The [release page](https://github.com/Shashwat-09/Mac_into_pc/releases/latest) has its SHA-256 checksum, and you can also build it yourself.
+
 ## Build and start
 
 You need Windows 11, [Rust](https://rustup.rs) with the Visual C++ build tools, and the WebView2 runtime, which Windows 11 already has.
