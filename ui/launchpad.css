@@ -1,9 +1,10 @@
 /* The full-screen Launchpad: the wallpaper, blurred and dimmed by hang() in launchpad.js, and on it only icons with white names. */
-:root { --icon: 96px; --slide: 260ms; --plate: rgb(255 255 255 / .14); --well: rgb(255 255 255 / .1); --well-hover: rgb(255 255 255 / .18);
-  /* the edge of the glass: thin, brighter where the light falls on it and where it goes out again */
-  --rim: inset 0 0 0 .5px rgb(255 255 255 / .2), inset .75px .75px .5px -.25px rgb(255 255 255 / .5), inset -.75px -.75px .5px -.25px rgb(255 255 255 / .3); --soft: 0 1px 4px rgb(0 0 0 / .5); }
+:root { --icon: 96px; --slide: 260ms; --plate: rgb(255 255 255 / .09); --well: rgb(255 255 255 / .07); --well-hover: rgb(255 255 255 / .13);
+  /* The glass of the Apps window (GLASS in apps.js): about half the light of what lies behind, richer colour, a little light of its own; the brighter line is at its foot. */
+  --glass: saturate(1.45) brightness(.58);
+  --rim: inset 0 0 0 .5px rgb(255 255 255 / .1), inset 0 -.75px .5px -.25px rgb(255 255 255 / .3); --soft: 0 1px 4px rgb(0 0 0 / .5); }
 /* without the wallpaper there is a plain ground, with the ink of the theme */
-:root[data-bare] { --plate: var(--fill-hover); --well: var(--fill); --well-hover: var(--fill-hover); --rim: inset 0 0 0 1px var(--stroke); --soft: none; }
+:root[data-bare] { --glass: none; --plate: var(--fill-hover); --well: var(--fill); --well-hover: var(--fill-hover); --rim: inset 0 0 0 1px var(--stroke); --soft: none; }
 
 body { background: var(--ground); touch-action: none; }
 #wall { position: fixed; inset: 0; width: 100%; height: 100%; }
@@ -17,7 +18,7 @@ main.behind { opacity: 0; }
 
 .find { position: relative; justify-self: center; margin-top: 14px; }
 .find .ic { position: absolute; left: 13px; top: 11px; font-size: 14px; pointer-events: none; opacity: .9; }
-.find .field { display: block; width: 280px; height: 36px; padding: 0 16px 0 35px; border-radius: 18px; background: var(--well); box-shadow: var(--rim), 0 4px 14px -2px rgb(0 0 0 / .18); font-weight: 450; cursor: text; }
+.find .field { display: block; width: 280px; height: 36px; padding: 0 16px 0 35px; border-radius: 18px; background: var(--well); backdrop-filter: var(--glass); box-shadow: var(--rim), 0 4px 14px -2px rgb(0 0 0 / .18); font-weight: 450; cursor: text; }
 .find .field::placeholder { color: var(--ink); opacity: .9; }
 /* it always has the focus and the caret says so */
 .find .field:focus { outline: none; }
@@ -45,7 +46,7 @@ main.behind { opacity: 0; }
 .app.first .name { font-weight: 600; }
 
 /* a folder: a frosted square as large as the tile of an app icon (which has air around it), with up to nine small icons */
-.pic.box { --side: calc(var(--icon) * .804); width: var(--side); height: var(--side); margin: calc(var(--icon) * .098); padding: calc(var(--side) * .1); gap: calc(var(--side) * .04); grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); border-radius: 24%; background: var(--plate); box-shadow: var(--rim), 0 4px 12px rgb(0 0 0 / .14); }
+.pic.box { --side: calc(var(--icon) * .804); width: var(--side); height: var(--side); margin: calc(var(--icon) * .098); padding: calc(var(--side) * .1); gap: calc(var(--side) * .04); grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); border-radius: 24%; background: var(--plate); backdrop-filter: var(--glass); box-shadow: var(--rim), 0 4px 12px rgb(0 0 0 / .14); }
 .pic.box::before { inset: -9px; }
 .pic.box > .ic { font-size: 14px; }
 .app.into .pic.box { transform: scale(1.12); }
@@ -67,7 +68,7 @@ main.behind { opacity: 0; }
 .folder > input { justify-self: center; width: min(420px, 100%); height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: none; font: 700 22px/28px var(--font-display); letter-spacing: -.015em; text-align: center; text-overflow: ellipsis; text-shadow: var(--soft); user-select: text; cursor: text; }
 .folder > input:hover, .folder > input:focus { background: var(--well); outline: none; }
 .folder > input:focus { box-shadow: var(--rim); }
-.folder .scroll { min-height: 0; padding: 14px 20px; overflow-x: hidden; border-radius: var(--r-sheet); background: var(--well); box-shadow: var(--rim), 0 18px 50px rgb(0 0 0 / .22); }
+.folder .scroll { min-height: 0; padding: 14px 20px; overflow-x: hidden; border-radius: var(--r-sheet); background: var(--well); backdrop-filter: var(--glass); box-shadow: var(--rim), 0 18px 50px rgb(0 0 0 / .22); }
 :root[data-bare] .folder .scroll { background: var(--ground-2); }
 .shelf { position: relative; }
 

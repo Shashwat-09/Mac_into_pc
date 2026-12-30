@@ -265,7 +265,7 @@ function sortByName() {
 }
 /** The other way to see all apps: the smaller window. */
 async function inWindow() {
-  try { await call("set_settings", { patch: { apps_view: "window" } }); await call("open_window", { name: "launchpad" }); await call("close_me"); }
+  try { await call("set_settings", { patch: { apps_style: "window" } }); await call("open_window", { name: "launchpad" }); await call("close_me"); }
   catch (e) { tell(why(e, "The window could not open.")); }
 }
 function remove(id) {

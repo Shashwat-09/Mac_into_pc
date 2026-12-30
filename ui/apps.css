@@ -1,37 +1,44 @@
-/* The capsule of the search with "Applications" in it, and 10 under it the sheet with all apps. Both together are 844 x 616 (windows_ui.rs).
+/* The capsule of the search with "Applications" in it, and 10 under it the sheet with all apps. Both together are 844 x 616 (windows_ui.rs),
+   on small screens narrower (--across) and lower by whole rows (--room).
    Everything on the sheet keeps to a line 20 from its sides; seven columns share what is between. */
 :root { --cap: 87px; --wide: 75.8px; }        /* --wide: the picture of an icon with the light and shadow around its tile; apps.js sets it to whole pixels of the screen */
 :root[data-theme="dark"] { --chosen: rgb(255 255 255 / .14); --soft: rgb(255 255 255 / .1); --soft-hover: rgb(255 255 255 / .18); }
 :root[data-theme="light"] { --chosen: rgb(0 0 0 / .13); --soft: rgb(0 0 0 / .07); --soft-hover: rgb(0 0 0 / .13); }
-.sheet.pop { left: calc(50% - 422px); right: auto; width: 844px; height: min(616px, var(--room, 616px)); overflow: visible; transform-origin: 50% 0; }
+.sheet.pop { left: calc(50% - var(--across, 844px) / 2); right: auto; width: var(--across, 844px); height: min(616px, var(--room, 616px)); overflow: visible; transform-origin: 50% 0; }
 .sheet.pop > main { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 0; padding: 0; }
 
 /* ---------- the capsule, as in search.css: dark in every theme ---------- */
-#ask { --ink: #fff; --ink-2: rgb(255 255 255 / .74); --soft: rgb(255 255 255 / .1); --soft-hover: rgb(255 255 255 / .22);
-  flex: none; display: flex; align-items: center; width: 520px; height: var(--cap); padding: 0 32px; border-radius: calc(var(--cap) / 2); color: var(--ink); color-scheme: dark;
-  background: linear-gradient(#000 2%, #0000); }
+#ask { --ink: #fff; --ink-2: rgb(255 255 255 / .78); --soft: rgb(255 255 255 / .1); --soft-hover: rgb(255 255 255 / .22);
+  flex: none; display: flex; align-items: center; width: min(520px, 100%); height: var(--cap); padding: 0 32px; border-radius: calc(var(--cap) / 2); color: var(--ink); color-scheme: dark;
+  background: linear-gradient(#000 2%, rgb(0 0 0 / .75) 25%, rgb(0 0 0 / .58) 50%, rgb(0 0 0 / .445) 75%, rgb(0 0 0 / .34)); }
 .sheet.loose.no-glass #ask { background: #1c1c1e; }
-#ask > .ic { flex: none; width: 26px; margin-right: 15px; font-size: 24px; text-align: center; color: var(--ink-2); }
+#ask > .sign { flex: none; width: 26px; height: 24px; margin-right: 15px; fill: none; stroke: var(--ink-2); stroke-width: 2.7; stroke-linecap: round; }
 /* The caret shows the focus here: the field is the capsule itself. */
 #q { flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; outline: none; background: none; font: 400 20px/26px var(--font-display); letter-spacing: -.005em; color: var(--ink); caret-color: #fff; user-select: text; }
 #q::placeholder { color: var(--ink-2); opacity: 1; }
 #q::selection { background: var(--lit); color: var(--on-lit); }
-#more { margin-left: 12px; background: none; color: var(--ink-2); }
+#more { margin-left: 12px; background: none; color: rgb(255 255 255 / .52); }
 #more:hover, #more[aria-expanded="true"] { background: var(--soft-hover); color: var(--ink); }
 #more .ic { font-size: 19px; }
 
 /* ---------- the sheet ---------- */
+/* Its deep, wide shadow. That of the capsule ends where the sheet begins, or it would lie on the glass. */
+.sheet.loose:not(.no-glass) :is(#ask, #all) { box-shadow: 0 14px 36px rgb(0 0 0 / .41); }
+#ask { clip-path: inset(-20px -60px -10px); }
+/* Shade behind the words only as far as the glass is too light for them. */
+.sheet.clearly:not(.no-glass) #all { text-shadow: 0 0 1.5px rgb(0 0 0 / calc(var(--pale, 1) * .55)), 0 0 4px rgb(0 0 0 / calc(var(--pale, 1) * .5)), 0 0 9px rgb(0 0 0 / calc(var(--pale, 1) * .4)); }
 #all { flex: 1; align-self: stretch; display: flex; flex-direction: column; min-height: 0; border-radius: 28px; }
 #all > * { flex: none; }
-#caps { display: flex; gap: 9px; padding: 18px 20px 5px; margin-bottom: -5px; overflow-x: auto; scrollbar-width: none; }
-#caps button { flex: none; height: 28px; padding: 0 11px; border-radius: 14px; background: var(--soft); font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color var(--t); }
+#caps { display: flex; gap: 9px; padding: 19px 20px 5px; margin-bottom: -5px; overflow-x: auto; scrollbar-width: none; }
+#caps button { flex: none; height: 28px; padding: 0 11px; border-radius: 14px; background: var(--soft); font-size: 14.3px; font-weight: 450; white-space: nowrap; transition: background-color var(--t); }
 #caps button:hover { background: var(--soft-hover); }
 #caps button[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
 #caps:has(:nth-child(6)) button { flex-grow: 1; padding: 0 9px; }     /* many of them fill the line */
 
 /* Cut by the lower edge of the glass: the list goes on behind it. */
-#list { flex: 1; min-height: 0; margin-top: 4px; padding: 22px 20px 12px; border-radius: 0 0 28px 28px; -webkit-mask-image: linear-gradient(#0000, #000 16px); mask-image: linear-gradient(#0000, #000 16px); }
+#list { flex: 1; min-height: 0; margin-top: 3px; padding: 22px 20px 12px; border-radius: 0 0 28px 28px; -webkit-mask-image: linear-gradient(#0000, #000 16px); mask-image: linear-gradient(#0000, #000 16px); }
 .line { height: 1px; margin: 5px 0 10px; background: var(--stroke); }
+.clearly .line { background: rgb(255 255 255 / .25); }
 .none { padding: 140px 0; font-size: 15px; font-weight: 500; text-align: center; }
 #oops { margin: 0 16px 14px; }
 

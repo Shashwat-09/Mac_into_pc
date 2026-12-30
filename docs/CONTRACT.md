@@ -96,12 +96,12 @@ A hit of a file has optional `modified` (Unix seconds) and `size` (bytes).
 `weather` (title "21° in Rajkot", subtitle, target ""): opens the weather panel. `time` (title "14:05 in London", target = the text to copy). `toggle` (title "Turn dark mode off", subtitle "Mac_into_pc", target "name=value" for set_control, for example "dark=false"; allowed names: dark, awake, muted, wifi, bluetooth, and lock, which is no switch: `lock=true` calls `lock_begin`).
 
 # Third round: the Mac look
-DESIGN.md is new and binding. `Settings` fields: see `app/src/settings.rs` (`control_style` mac|horizon|aurora|deck, `banners` mac|top_right|windows, `note_stacks`, `icon_style` default|dark|clear|tinted, `icon_pack` "auto"|""|folder, `icon_tiles`, `icon_custom` {target: path}, `apps_view` window|full, `app_menus`, `genie`, `lights`, `island`). Accent default "#0088ff".
+DESIGN.md is new and binding. `Settings` fields: see `app/src/settings.rs` (`control_style` mac|horizon|aurora|deck, `banners` mac|top_right|windows, `note_stacks`, `icon_style` default|dark|clear|tinted, `icon_pack` "auto"|""|folder, `icon_tiles`, `icon_custom` {target: path}, `apps_style` window|full (the older `apps_view` is not read), `app_menus`, `genie`, `lights`, `island`). Accent default "#0088ff".
 
 ## Popups
-- `ui/glass.js`: one canvas draws one sheet or, with `.sheet.loose`, every `.cell` in it (32 at most, radius from css). `draw()` when cells came or went, `move()` when they only moved.
+- `ui/glass.js`: one canvas draws one sheet or, with `.sheet.loose`, every `.cell` in it (32 at most, radius from css). `draw()` when cells came or went, `move()` when they only moved. `soft`: the blur in css px (27); `fit`: dark glass by measured numbers in place of the tint (`GLASS` in ui/apps.js).
 - Panel views (`open_panel(view, x)`, event `panel-view {view, glass, room}`): logo, app, file, edit, view, go, window, help, control, today, weather, tray, notes. A view returns `{ node, width?, loose?, menu?, events?, stop?, keys? }` and gets `ctx { view, room, go, again, draw, move }`: see `ui/panel.js`.
-- `apps.html`: window "apps", event `apps-open {view: "apps"|null, glass, room}`; opened by `open_window {name: "launchpad"}` when `apps_view` is "window", sheet 844x578. `banner.html`: window "banner", never has the focus, event `note-banner {view: "banner"|null, note?, glass, room}`; the page answers with `resize_me` and closes with `close_me`. Both use `ui/popup.js`.
+- `apps.html`: window "apps", event `apps-open {view: "apps"|null, glass, room}`; opened by `open_window {name: "launchpad"}` when `apps_style` is "window", 844x616 with its capsule, on small screens at most 58 % of the width and 62 % of the height, lower by whole rows (`apps_place`; `room` is that height). `banner.html`: window "banner", never has the focus, event `note-banner {view: "banner"|null, note?, glass, room}`; the page answers with `resize_me` and closes with `close_me`. Both use `ui/popup.js`.
 
 ## Commands
 - `icon_packs() -> [{name, path}]`, `icon_set {target, path|null}`.

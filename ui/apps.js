@@ -23,7 +23,12 @@ let dressed = null;
 
 const dressing = keepDressing();
 dressing.then((d) => { dressed = d; freshen(); if (apps.length) draw(); else load(); }); // the address of an icon needs the settings
-const pop = spot(sheet, 844, dressing), caretMoved = caret(input);
+/** The Mac's glass here, measured in a picture of its Apps window and one of the same desktop without it: light and colour of what lies behind, at the
+    top and at the foot of the sheet, and the blur. Nothing gets brighter than `most`; where that is too light for white words, --pale (popup.js) shades them. */
+const GLASS = { soft: 15, lightest: .98, fit: { light: [.413, .744], colour: [.638, 1.013], add: 17.4, most: .38 } };
+/** 844 as on the Mac, but at most 58 % of the screen's width, as in windows_ui.rs. The height comes from there as `room`. */
+const across = () => Math.min(844, Math.floor(.58 * (live ? screen.width : innerWidth)));
+const pop = spot(sheet, across, dressing, GLASS), caretMoved = caret(input);
 const az = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 /** Without the accents of Latin letters. The vowel signs of Indian scripts are letters of their own and stay. */
 const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f\u200c\u200d]/g, "").toLowerCase();
@@ -171,8 +176,8 @@ async function reveal(a) {
   try { await (/^[a-z]:\\/i.test(path) ? invoke("reveal", { path }) : invoke("launch", { target: "shell:AppsFolder" })); await close(); }
   catch (e) { fail(e, `${a.name} could not be shown.`); }
 }
-async function window_(name, patch, page) {
-  try { if (patch) await invoke("set_settings", { patch }); await invoke("open_window", { name, page }); }
+async function window_(name, page) {
+  try { await invoke("open_window", { name, page }); }
   catch (e) { return fail(e, "That window could not open."); }
   close();
 }
@@ -213,11 +218,10 @@ more.addEventListener("click", (e) => {
   const r = more.getBoundingClientRect();
   more.setAttribute("aria-expanded", "true");
   openMenu("View options", [["as Icons", () => look("icons"), view === "icons"], ["as List", () => look("list"), view === "list"], null,
-    ["Sort by Name", () => look(view, "name"), sort === "name"], ["Sort by Most Used", () => look(view, "used"), sort === "used"], null,
-    ["Show Full Screen", () => window_("launchpad", { apps_view: "full" })]], r.right, r.bottom + 4, { right: true, keys: !e.detail });
+    ["Sort by Name", () => look(view, "name"), sort === "name"], ["Sort by Most Used", () => look(view, "used"), sort === "used"]], r.right, r.bottom + 4, { right: true, keys: !e.detail });
 });
 function appMenu(a, x, y, keys = false) {
-  openMenu(a.name, [["Open", () => launch(a)], null, ["Keep in Dock", () => keep(a), !!pinOf(a)], ["Show in Finder", () => reveal(a)], null, ["Change Icon…", () => window_("settings", null, "Icons")]], x, y, { keys });
+  openMenu(a.name, [["Open", () => launch(a)], null, ["Keep in Dock", () => keep(a), !!pinOf(a)], ["Show in Finder", () => reveal(a)], null, ["Change Icon…", () => window_("settings", "Icons")]], x, y, { keys });
 }
 
 // ---------- keys and mouse ----------
@@ -280,6 +284,7 @@ function opened(o) {
   // An icon that did not come gets another try.
   for (const a of apps) for (const k of ["node", "twin"]) if (a[k]?.querySelector(".chip")) a[k] = k === "node" ? cell(a) : null;
   input.value = ""; kind = ""; caretMoved();
+  sheet.style.setProperty("--across", across() + "px");
   show();
   input.focus();
   pop.show(o);
@@ -307,4 +312,4 @@ if (live) {
     if (o?.view && !heard && !pop.open) opened(o);
   };
   hearing.then(missed); addEventListener("focus", () => setTimeout(missed, 250), { once: true });
-} else mockGlass(sheet).then((glass) => opened({ view: "apps", glass, room: innerHeight - 50 }));
+} else mockGlass(sheet).then((glass) => opened({ view: "apps", glass, room: 616 - 102 * Math.min(3, Math.ceil(Math.max(0, 616 - .62 * innerHeight) / 102)) }));
