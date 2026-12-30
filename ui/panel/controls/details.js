@@ -34,7 +34,7 @@ export const details = {
       if (now === was) return;
       was = now;
       const had = list.contains(document.activeElement) ? document.activeElement.dataset.net : null, at = list.querySelector(".some:last-child")?.scrollTop ?? 0;
-      list.replaceChildren(...(seen?.state === "none" ? grey("No Wi-Fi Hardware") : !on ? [] : seen?.state === "refused" ? [...grey("Windows shows networks only when Location is on."), plain("Location Settings\u2026", page("privacy-location"))]
+      list.replaceChildren(...(seen?.state === "none" ? grey("No Wi-Fi Hardware") : seen?.state === "stopped" ? grey("The Wi-Fi Service Is Not Running") : !on ? [] : seen?.state === "refused" ? [...grey("Windows shows networks only when Location is on."), plain("Location Settings\u2026", page("privacy-location"))]
         : !seen?.nets.length ? grey(looking ? "Looking for Networks\u2026" : "No Networks Found") : [...group(known().length === 1 ? "Known Network" : "Known Networks", known()), ...group("Other Networks", others())]));
       end.hidden = !list.firstChild;
       const some = list.querySelector(".some:last-child"); if (some) some.scrollTop = at;

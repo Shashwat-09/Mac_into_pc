@@ -249,10 +249,10 @@ pub fn stop() {
 fn free_keys() { if let Some((_, keys, _)) = &lock(&KEYS).on { keys.closed(); } }
 
 // ---------- the sheet ----------
-/// `turn`: one higher for every opening and closing. `begun`: Alt+Tab is under way; `shown`: and can be seen.
+/// `turn`: one higher for every opening and closing. `begun`: Alt+Tab is under way; `shown`: the sheet is told to open; `seen`: it is on the screen.
 /// `hid`: H was the last thing that was done, so letting go must not bring that app back.
-struct Sheet { turn: u64, begun: bool, shown: bool, hid: bool, at: usize, apps: Vec<App>, size: Size, glass: Option<Glass> }
-static SHEET: Mutex<Sheet> = Mutex::new(Sheet { turn: 0, begun: false, shown: false, hid: false, at: 0, apps: Vec::new(), size: FULL, glass: None });
+struct Sheet { turn: u64, begun: bool, shown: bool, seen: bool, hid: bool, at: usize, apps: Vec<App>, size: Size, glass: Option<Glass> }
+static SHEET: Mutex<Sheet> = Mutex::new(Sheet { turn: 0, begun: false, shown: false, seen: false, hid: false, at: 0, apps: Vec::new(), size: FULL, glass: None });
 /// `begun` as it was told last, for whoever may not wait for SHEET. An app can close before the sheet is there.
 static BEGUN: AtomicBool = AtomicBool::new(false);
 /// Held while the window shows or goes. Taken before SHEET, never after it.
@@ -260,16 +260,17 @@ static SCREEN: Mutex<()> = Mutex::new(());
 
 impl Sheet {
     fn begin(&mut self, apps: Vec<App>, at: usize, size: Size) -> u64 {
-        *self = Sheet { turn: self.turn + 1, begun: true, shown: false, hid: false, at, apps, size, glass: None };
+        *self = Sheet { turn: self.turn + 1, begun: true, shown: false, seen: false, hid: false, at, apps, size, glass: None };
         self.turn
     }
     fn choose(&mut self, at: usize) { (self.at, self.hid) = (at, false); }
     fn chosen(&self) -> Option<App> { if self.begun { self.apps.get(self.at).cloned() } else { None } }
     /// The app that was chosen, unless it was hidden just now. A quick tap that showed nothing opens no Finder window that nobody asked for:
-    /// with a single app open, the Finder is the next one.
+    /// with a single app open, the Finder is the next one. Backwards it is the first one: then the last app that has a window is meant.
     fn end(&mut self) -> Option<App> {
-        let chosen = self.chosen().filter(|a| !self.hid && (self.shown || !a.hwnds.is_empty()));
-        (self.turn, self.begun, self.shown) = (self.turn + 1, false, false);
+        let open = |a: &&App| !a.hwnds.is_empty();
+        let chosen = self.chosen().filter(|_| !self.hid).and_then(|a| if self.seen || open(&&a) { Some(a) } else { self.apps.iter().skip(1).rev().find(open).cloned() });
+        (self.turn, self.begun, self.shown, self.seen) = (self.turn + 1, false, false, false);
         chosen
     }
     /// True when the page has to know.
@@ -435,7 +436,7 @@ fn show(app: &AppHandle, turn: u64) -> Result<(), String> {
             s.tell(app);
         }
         native::switcher::icons_soon();
-        if lock(&SHEET).turn == turn { native::switcher::show(); }
+        if lock(&SHEET).turn == turn { native::switcher::show(); seen(turn); }
         return Ok(());
     };
     let solid = lock(&st.settings).skin == Skin::Solid;
@@ -450,8 +451,11 @@ fn show(app: &AppHandle, turn: u64) -> Result<(), String> {
         (s.shown, s.size, s.glass) = (true, size, glass);
         s.tell(app);
     }
-    w.show().map_err(|e| state::plain(e.to_string(), "The app switcher did not open."))
+    w.show().map_err(|e| state::plain(e.to_string(), "The app switcher did not open."))?;
+    seen(turn);
+    Ok(())
 }
+fn seen(turn: u64) { let mut s = lock(&SHEET); if s.turn == turn { s.seen = true; } }
 
 /// The sheet in the middle of the monitor, and its window around it.
 fn places(m: Rect, k: f64, size: Size, width: f64) -> (Rect, Rect) {
@@ -654,7 +658,7 @@ mod tests {
     fn shape(apps: &[App]) -> Vec<(&str, Vec<i64>)> { apps.iter().filter(|a| !a.hwnds.is_empty()).map(|a| (a.name.as_str(), a.hwnds.clone())).collect() }
     fn plain(names: &[(&str, i64)]) -> Vec<App> { order(&names.iter().map(|(n, h)| win(*h, n)).collect::<Vec<_>>(), &[]) }
     fn sheet(names: &[(&str, i64)], at: usize) -> Sheet {
-        let mut s = Sheet { turn: 0, begun: false, shown: false, hid: false, at: 0, apps: vec![], size: FULL, glass: None };
+        let mut s = Sheet { turn: 0, begun: false, shown: false, seen: false, hid: false, at: 0, apps: vec![], size: FULL, glass: None };
         s.begin(plain(names), at, FULL);
         s
     }
@@ -760,11 +764,14 @@ mod tests {
         let finder = &plain(&[("Finder", 6)])[0];
         assert!(!opens_new(finder, |_| true) && opens_new(finder, |_| false), "its window closed meanwhile");
         // Chosen on the sheet it comes; a quick tap that showed nothing leaves everything as it is.
-        for (shown, comes) in [(true, Some("Finder")), (false, None)] {
+        for (seen, comes) in [(true, Some("Finder")), (false, None)] {
             let mut s = sheet(&[("Mail", 7)], 1);
-            s.shown = shown;
+            (s.shown, s.seen) = (true, seen);
             assert_eq!(s.end().map(|a| a.name).as_deref(), comes);
         }
+        // A quick one backwards: the Finder is the last in the row, but the last app with a window is meant.
+        let mut s = sheet(&[("Mail", 7), ("Word", 8), ("Chat", 9)], first_choice(4, true, false));
+        assert_eq!((s.chosen().map(|a| a.name).as_deref(), s.end().map(|a| a.name).as_deref()), (Some("Finder"), Some("Chat")));
         // It opened a window meanwhile: it stays where it is, and what is chosen stays chosen.
         let mut s = sheet(&[("Mail", 7), ("Word", 8)], 1);
         assert!(s.renew(plain(&[("Finder", 9), ("Mail", 7), ("Word", 8)])));

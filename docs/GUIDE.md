@@ -109,7 +109,7 @@ Open Settings from the Mac_into_pc menu at the top left and switch off the part.
 ## Keys
 
 - Alt + Space opens Spotlight. In the settings you can choose the Windows key instead.
-- Alt + Tab shows the open apps, Win + Tab shows all windows. Each can be given back to Windows in the settings.
+- Alt + Tab shows the open apps, Win + Tab shows all open windows. Each can be given back to Windows in the settings.
 - While the open apps show and Alt is down: Tab, the arrows, Home, End and the mouse choose, Q quits an app, H hides it, Esc goes back. The Finder is always among them.
 - Alt + ` (the key above Tab) goes to the next window of the same app, with Shift to the one before. It belongs to Alt + Tab and goes off with it.
 - Win + E opens the Finder. It opens File Explorer when one of the first two switches in Settings, Finder is off.

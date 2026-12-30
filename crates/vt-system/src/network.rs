@@ -152,6 +152,8 @@ pub struct Net { pub name: String, pub bars: u8, pub secure: bool, pub known: bo
 pub enum Reach {
     /// No adapter.
     #[default] None,
+    /// The Wi-Fi service of Windows does not run.
+    Stopped,
     Off,
     /// Windows keeps the list to itself: Location is off.
     Refused,
@@ -234,9 +236,10 @@ impl Air for Wlan {
         unsafe { WlanConnect(self.0, &a.InterfaceGuid, &how, std::ptr::null()) == 0 }
     }
 }
+const STOPPED: Around = Around { state: Reach::Stopped, busy: false, nets: vec![] };
 /// The list that Windows has now. scan: and it looks anew. It waits for the service: worker threads only.
 pub fn around(scan: bool) -> Around {
-    let Some(mut air) = Wlan::open() else { return Around::default() };
+    let Some(mut air) = Wlan::open() else { return STOPPED };
     let now = air.around();
     if scan && now.state == Reach::On { air.scan(); }
     now
@@ -284,7 +287,7 @@ impl Way {
     }
 }
 fn follow<A: Air>(open: impl FnOnce() -> Option<A>, pace: Pace, asked: &Receiver<Ask>, told: impl Fn(News)) {
-    let Some(mut air) = open() else { return told(News::default()) };
+    let Some(mut air) = open() else { return told(News { around: STOPPED, ..News::default() }) };
     let (mut from, mut search, mut way) = (Instant::now(), true, None::<Way>);
     loop {
         let around = air.around();
@@ -423,7 +426,7 @@ mod tests {
         let b = t.clone();
         t.news.lock().unwrap().clear();
         let _w = watch_with(|| None::<Fake>, FAST, move |n| b.news.lock().unwrap().push(n)).unwrap();
-        soon("told", || *t.news.lock().unwrap() == [News::default()]);
+        soon("told", || *t.news.lock().unwrap() == [News { around: STOPPED, ..News::default() }]);
     }
 
     #[test]

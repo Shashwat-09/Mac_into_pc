@@ -51,6 +51,7 @@ fn the_sheet_says_what_there_is() {
     assert_eq!(of_state(of(Reach::On), true), ["Wi-Fi", "Wi-Fi", LOOKING, end]);
     assert_eq!(of_state(of(Reach::On), false), ["Wi-Fi", "Wi-Fi", NOTHING, end]);
     assert_eq!(of_state(of(Reach::None), false), ["Wi-Fi", NO_HARDWARE, end], "no switch without hardware");
+    assert_eq!(of_state(of(Reach::Stopped), false), ["Wi-Fi", STOPPED, end], "and none without the service");
     assert_eq!(of_state(of(Reach::Refused), false), ["Wi-Fi", "Wi-Fi", REFUSED, "Location Settings\u{2026}", end]);
     assert_eq!(of_state(with(on(1, 1), "Attic"), false), ["Wi-Fi", "Wi-Fi", "Known Network", "Attic, connected, secured, 4 of 4 bars", "Other Networks", "Blue Door, secured, 4 of 4 bars", end]);
     let all = of_state(on(2, 3), false);

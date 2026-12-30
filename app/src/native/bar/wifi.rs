@@ -51,6 +51,7 @@ const GROUP: Font = Font::new(11., 600).em(-0.26 / 11.);
 fn sort() -> Sort { Sort { cover: 0.12, ..Sort::default() } }
 
 const NO_HARDWARE: &str = "No Wi-Fi Hardware";
+const STOPPED: &str = "The Wi-Fi Service Is Not Running";
 const LOOKING: &str = "Looking for Networks\u{2026}";
 const NOTHING: &str = "No Networks Found";
 const REFUSED: &str = "Windows shows networks only when Location is on.";
@@ -72,6 +73,7 @@ fn plan(a: &Around, on: bool, looking: bool, most: f32) -> Plan {
     let mut all: Vec<(Bit, f32)> = vec![];
     match a.state {
         Reach::None => all.push((Bit::Grey(NO_HARDWARE), LINE)),
+        Reach::Stopped => all.push((Bit::Grey(STOPPED), LINE)),
         _ if !on => {}
         Reach::Refused => all.extend([(Bit::Grey(REFUSED), LINE + 16.), (Bit::Place, LINE)]),
         _ if a.nets.is_empty() => all.push((Bit::Grey(if looking || a.state == Reach::Off { LOOKING } else { NOTHING }), LINE)),
@@ -155,7 +157,9 @@ impl Air {
         a
     }
     fn around(&self) -> &Around { &self.l.news.around }
-    fn on(&self) -> bool { self.around().state != Reach::None && self.wish.map_or(is_on(self.around()), |w| w.0) }
+    /// Whether there is anything to switch.
+    fn can(&self) -> bool { !matches!(self.around().state, Reach::None | Reach::Stopped) }
+    fn on(&self) -> bool { self.can() && self.wish.map_or(is_on(self.around()), |w| w.0) }
     /// Just switched on: until the adapter agrees, it looks for networks.
     fn planned(&self) -> Plan { plan(self.around(), self.on(), self.l.news.looking || self.wish.is_some(), self.l.most) }
 
@@ -166,7 +170,7 @@ impl Air {
     /// Everything that can be pressed, from above. What is scrolled away has its place there, outside of the list.
     fn spots(&self) -> Vec<(Spot, R)> {
         let l = self.plan.list;
-        let mut all = if self.around().state == Reach::None { vec![] } else { vec![(Spot::Switch, R::new(WIDE - 16. - 36., PAD + 7., 36., 16.))] };
+        let mut all = if !self.can() { vec![] } else { vec![(Spot::Switch, R::new(WIDE - 16. - 36., PAD + 7., 36., 16.))] };
         all.extend(self.plan.bits.iter().filter_map(|(b, y, h)| Some((self.spot_of(b)?, R::new(l.x, l.y + y - self.scroll, l.w, *h)))));
         all.push((Spot::More, self.plan.more));
         all

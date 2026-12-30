@@ -90,7 +90,7 @@ function show(state) {
 function empty() {
   stage.hidden = true; stage.classList.remove("gone", "there", "in");
   for (const e of [field, desks, shades]) e.replaceChildren(); choose(null); fresh.clear(); said.textContent = "";
-  clearTimeout(soon); at = new Map(); grown = soon = 0; wide = false;
+  clearTimeout(soon); at = new Map(); grown = soon = 0; wide = carried = false;
   document.activeElement?.blur?.();
 }
 
@@ -286,8 +286,8 @@ function carry(e) {
   if (!told) passing = (async () => { while (held && told !== at.get(held.hwnd)) { told = at.get(held.hwnd); await send("mission_drag", { slot: told }); } told = null; })();
 }
 function drop(kept) {
+  setTimeout(() => { carried = false; }); // also when Esc or another window ended the carrying before the button came up
   if (!held) { press = null; return; }
-  setTimeout(() => { carried = false; });
   const { hwnd } = held, d = kept && over ? now.desks[[...desks.children].indexOf(over)] : null, mine = turn;
   letGo();
   passing.then(async () => {
@@ -295,6 +295,7 @@ function drop(kept) {
     if (now.open && mine === turn) arrange(SHIFT);
   });
 }
+stage.addEventListener("pointerdown", () => { carried = false; }, true); // the button may have come up where this page did not see it
 stage.addEventListener("pointerup", () => drop(true));
 stage.addEventListener("pointercancel", () => drop(false));
 // The button that was let go after carrying is no click.
