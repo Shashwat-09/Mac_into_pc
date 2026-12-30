@@ -1,6 +1,6 @@
 //! Mission Control: all open windows side by side, live.
 //!
-//! Two windows lie over each other: the stage (vt_win::thumbs) with the dimmed desktop and the live pictures, and above it our
+//! Two windows lie over each other: the stage (vt_win::thumbs) with the desktop and the live pictures, and above it our
 //! see-through page with names, edges and clicks. One thread does everything in order; what comes next is decided by `Machine`.
 use crate::{
     background::guard,

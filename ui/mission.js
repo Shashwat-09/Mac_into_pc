@@ -206,7 +206,9 @@ async function paint(mine) {
   }
 }
 
-/** The ground of the strip: the wallpaper behind it, soft and lighter (in the dark theme darker), just so much that the names can be read. */
+/** The ground of the strip: the wallpaper behind it, soft and lighter (in the dark theme darker), just so much that the names can be read,
+    the quieter ones too (QUIET as in mission.css). */
+const QUIET = .8;
 let wall = null, drawn = "", asks = 0;
 async function colour() {
   const s = look?.settings(), l = look?.look(), light = document.documentElement.dataset.theme === "light", asked = (q) => matchMedia(q).matches;
@@ -232,7 +234,7 @@ async function colour() {
   for (let p = 0; p < px.length; p += 4 * 7) all.push([px[p], px[p + 1], px[p + 2]]);
   const mid = [0, 1, 2].map((c) => all.reduce((a, p) => a + p[c], 0) / all.length), to = mid.map((v) => light ? v * .3 + 255 * .7 : v * .2), ink = light ? [21, 20, 26] : [255, 255, 255];
   let much = .46;
-  while (much < 1 && all.some((p) => contrast(ink, p.map((v, c) => v + (to[c] - v) * much)) < 4.6)) much += .03;
+  while (much < 1 && all.some((p) => { const g = p.map((v, c) => mix(v, to[c], much)); return contrast(g.map((v, c) => mix(v, ink[c], QUIET)), g) < 4.5; })) much += .03;
   x.fillStyle = `rgb(${to.map(Math.round).join(" ")} / ${Math.min(1, much)})`; x.fillRect(0, 0, w, h);
   drawn = key;
 }

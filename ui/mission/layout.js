@@ -110,14 +110,21 @@ export function layout(windows, area, screen, gap = 13) {
     const k = MOST * (best.scale * .97 / MOST) ** (i / 16), found = apart(list, k, area, gap);
     if (found) { best = found; break; }
   }
-  return { scale: best.scale, slots: reading(best.slots) };
+  return { scale: best.scale, slots: reading(middle(best.slots, area)) };
+}
+
+/** All together in the middle of the field, as on the Mac. Among each other they lie as before. */
+function middle(slots, area) {
+  const over = (at, size) => { const a = Math.min(...slots.map((s) => s[at])), b = Math.max(...slots.map((s) => s[at] + s[size])); return area[at] + area[size] / 2 - (a + b) / 2; };
+  const dx = over("x", "w"), dy = over("y", "h");
+  return slots.map((s) => ({ ...s, x: s.x + dx, y: s.y + dy }));
 }
 
 /** The same picture in a field that begins further down: every window stays in its column, and all shrink alike by what the height needs. */
 export function lower(slots, area) {
   if (!slots.length) return slots;
-  const top = Math.min(...slots.map((s) => s.y)), high = Math.max(...slots.map((s) => s.y + s.h)) - top, k = Math.min(1, area.h / high), from = Math.max(area.y, Math.min(top, area.y + area.h - high * k));
-  return slots.map((s) => ({ hwnd: s.hwnd, x: s.x + s.w * (1 - k) / 2, y: from + (s.y - top) * k, w: s.w * k, h: s.h * k }));
+  const k = Math.min(1, area.h / (Math.max(...slots.map((s) => s.y + s.h)) - Math.min(...slots.map((s) => s.y))));
+  return middle(slots.map((s) => ({ hwnd: s.hwnd, x: s.x + s.w * (1 - k) / 2, y: s.y * k, w: s.w * k, h: s.h * k })), area);
 }
 
 /** From top to bottom and in a row from left to right, for Tab and for screen readers. */

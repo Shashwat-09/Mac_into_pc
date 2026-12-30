@@ -26,7 +26,7 @@
 .desk:focus-visible { outline: 3px solid var(--strip-ink); outline-offset: 5px; }
 .desk.over { outline: 3px solid var(--tint); outline-offset: 2px; }
 /* mission.js sets the left edge, and where it stands while there are no pictures: there the present one has a plate and the others are quieter. */
-.called { position: absolute; top: calc(100% + 2px); width: max-content; max-width: calc(100% + 32px); padding: 2px 10px; border-radius: 10px; color: rgb(var(--ink) / calc(.74 + .26 * var(--k))); line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.called { position: absolute; top: calc(100% + 2px); width: max-content; max-width: calc(100% + 32px); padding: 2px 10px; border-radius: 10px; color: rgb(var(--ink) / calc(.8 + .2 * var(--k))); line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .desk[aria-current] .called { color: var(--strip-ink); background: rgb(var(--ink) / calc(.16 * (1 - var(--k)))); }
 /* Two thin lines, in a round field that shows under the pointer. */
 #more { --line: rgb(var(--ink) / .74); opacity: var(--k); transform: translateY(calc(136px * (var(--k) - 1))); position: absolute; right: 4px; top: 79px; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(var(--line), var(--line)) center / 20px 1.5px no-repeat, linear-gradient(var(--line), var(--line)) center / 1.5px 20px no-repeat; }
