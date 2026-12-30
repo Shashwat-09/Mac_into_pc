@@ -1,4 +1,5 @@
-//! The app switcher: Alt+Tab shows the open apps as a row of icons, as Command+Tab does on the Mac. Win+Tab opens Mission Control.
+//! The app switcher: Alt+Tab shows the open apps as a row of icons, as Command+Tab does on the Mac. Alt+` goes through the windows of the app
+//! in front, without a sheet. Win+Tab opens Mission Control.
 //!
 //! The keys come from vt_win::switchkeys, one after the other, on a thread of theirs. What takes long (the window, other
 //! programs) runs on threads of its own, so that the next key is never kept waiting. native/switcher.rs draws the sheet, or with
@@ -20,7 +21,7 @@ use std::{
 };
 use tauri::{webview::NewWindowResponse, AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use vt_win::{switchkeys::{self, Config, Key, Keys}, Rect, WindowInfo};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
@@ -66,15 +67,16 @@ fn used(list: &mut Vec<i64>, hwnd: i64, alive: impl Fn(i64) -> bool) {
     list.truncate(300);
 }
 
-/// `all`: every window front to back; that decides about those that were not in front since we started.
+/// `all`: every window front to back; that decides about those that were not in front since we started. The Finder is always there, as on the
+/// Mac: last when it has no windows.
 fn in_order(items: Vec<DockItem>, used: &[i64], all: &[i64]) -> Vec<App> {
     let place = |h: &i64| used.iter().position(|u| u == h).unwrap_or_else(|| used.len() + all.iter().position(|a| a == h).unwrap_or(all.len()));
-    let mut apps: Vec<App> = items.into_iter().enumerate().filter(|(_, d)| !d.windows.is_empty()).map(|(i, d)| {
+    let mut apps: Vec<App> = items.into_iter().enumerate().filter(|(i, d)| *i == 0 || !d.windows.is_empty()).map(|(i, d)| {
         let mut hwnds: Vec<i64> = d.windows.iter().map(|w| w.hwnd).collect();
         hwnds.sort_by_key(place);
         App { name: d.name, target: d.target, hwnds, id: d.id, finder: i == 0 } // merge() puts the Finder first
     }).collect();
-    apps.sort_by_key(|a| a.hwnds.first().map(place));
+    apps.sort_by_key(|a| a.hwnds.first().map_or(usize::MAX, place));
     apps
 }
 
@@ -97,6 +99,23 @@ fn first_choice(n: usize, back: bool, idle: bool) -> usize {
 }
 fn step(at: usize, n: usize, back: bool) -> usize { if n == 0 { 0 } else { (at + if back { n - 1 } else { 1 }) % n } }
 
+/// Which window comes after the one in front. In the order of their numbers, which never changes: so all of them have their turn, and back is
+/// the same way back. None: there is no other one.
+fn other_window(open: &[i64], front: i64, back: bool) -> Option<i64> {
+    let mut all = open.to_vec();
+    all.sort_unstable();
+    let at = all.iter().position(|h| *h == front)?;
+    Some(all[step(at, all.len(), back)]).filter(|h| *h != front)
+}
+
+/// A window that a person can see and use, or bring back: some helpers have an empty one that Windows calls visible.
+fn real(minimised: bool, w: i32, h: i32) -> bool { minimised || (w > 8 && h > 8) }
+fn is_real(w: &WindowInfo) -> bool {
+    let mut r = RECT::default();
+    // What cannot be asked is left in: better one too many than an app that cannot be reached.
+    unsafe { GetWindowRect(handle(w.hwnd), &mut r) }.is_err() || real(w.minimized, r.right - r.left, r.bottom - r.top)
+}
+
 /// Our own Finder windows, which list_windows leaves out with everything else of ours.
 fn finder_windows(app: &AppHandle) -> Vec<WindowInfo> {
     app.webview_windows().iter().filter(|(label, _)| windows_ui::is_finder(label)).filter_map(|(_, w)| {
@@ -112,6 +131,7 @@ fn finder_windows(app: &AppHandle) -> Vec<WindowInfo> {
 
 fn apps(app: &AppHandle) -> Vec<App> {
     let mut windows = vt_win::list_windows();
+    windows.retain(is_real);
     // That asks the thread of the windows, and the list has them all but for a page that has just come.
     let finder = if native::has(LABEL) { Vec::new() } else { finder_windows(app) };
     for w in finder { if !windows.iter().any(|o| o.hwnd == w.hwnd) { windows.push(w); } }
@@ -120,8 +140,21 @@ fn apps(app: &AppHandle) -> Vec<App> {
     in_order(dock::merge(&pins, &windows, &mut Vec::new()), &lock(&USED), &all)
 }
 
+/// The window that was chosen last, while it is still on its way to the front: a second quick Alt+Tab counts from that one, not from the one
+/// that is about to go behind it.
+static COMING: Mutex<Option<(u64, i64, Instant)>> = Mutex::new(None);
+fn coming(c: Option<(u64, i64, Instant)>) -> Option<i64> { c.filter(|c| c.2.elapsed() < TOO_OLD).map(|c| c.1) }
+/// The window in front for whoever switches now; it is noted as the last used one.
+fn front_now() -> i64 {
+    let on_its_way = coming(*lock(&COMING)); // its own event may still be on the way too
+    let h = on_its_way.map_or_else(|| unsafe { GetForegroundWindow() }, handle);
+    note_front(h);
+    root(h).0 as i64
+}
+
 /// Only the desktop is in front, or nothing at all.
 fn idle() -> bool {
+    if coming(*lock(&COMING)).is_some() { return false; }
     let front = unsafe { GetForegroundWindow() };
     let mut pid = 0;
     if !front.is_invalid() { unsafe { GetWindowThreadProcessId(front, Some(&mut pid)) }; }
@@ -150,10 +183,9 @@ impl Drop for Follow {
 unsafe extern "system" fn came_forward(_: HWINEVENTHOOK, _: u32, h: HWND, _: i32, _: i32, _: u32, _: u32) { note_front(h); }
 /// A dialog counts for the window it belongs to.
 fn note_front(h: HWND) {
-    if h.is_invalid() { return; }
-    let root = unsafe { GetAncestor(h, GA_ROOTOWNER) };
-    used(&mut lock(&USED), if root.is_invalid() { h } else { root }.0 as i64, is_window);
+    if !h.is_invalid() { used(&mut lock(&USED), root(h).0 as i64, is_window); }
 }
+fn root(h: HWND) -> HWND { let r = unsafe { GetAncestor(h, GA_ROOTOWNER) }; if r.is_invalid() { h } else { r } }
 
 // ---------- the switch ----------
 struct Switch { on: Option<(Config, Keys, Option<Follow>)>, closed: bool }
@@ -170,7 +202,7 @@ pub fn start(app: &AppHandle) {
 }
 fn follow_windows(app: &AppHandle) {
     let handle = app.clone();
-    native::hear(app, "windows-changed", move |_| if SHOWN.load(SeqCst) { again(&handle, &[0]) }); // never SHEET: whoever tells may hold it
+    native::hear(app, "windows-changed", move |_| if BEGUN.load(SeqCst) { again(&handle, &[0]) }); // never SHEET: whoever tells may hold it
 }
 
 /// Not on the thread that tells: it may be the one of the windows. The setting is read under the lock, so the last change wins.
@@ -221,8 +253,8 @@ fn free_keys() { if let Some((_, keys, _)) = &lock(&KEYS).on { keys.closed(); } 
 /// `hid`: H was the last thing that was done, so letting go must not bring that app back.
 struct Sheet { turn: u64, begun: bool, shown: bool, hid: bool, at: usize, apps: Vec<App>, size: Size, glass: Option<Glass> }
 static SHEET: Mutex<Sheet> = Mutex::new(Sheet { turn: 0, begun: false, shown: false, hid: false, at: 0, apps: Vec::new(), size: FULL, glass: None });
-/// `shown` as it was told last, for whoever may not wait for SHEET.
-static SHOWN: AtomicBool = AtomicBool::new(false);
+/// `begun` as it was told last, for whoever may not wait for SHEET. An app can close before the sheet is there.
+static BEGUN: AtomicBool = AtomicBool::new(false);
 /// Held while the window shows or goes. Taken before SHEET, never after it.
 static SCREEN: Mutex<()> = Mutex::new(());
 
@@ -233,9 +265,10 @@ impl Sheet {
     }
     fn choose(&mut self, at: usize) { (self.at, self.hid) = (at, false); }
     fn chosen(&self) -> Option<App> { if self.begun { self.apps.get(self.at).cloned() } else { None } }
-    /// The app that was chosen, unless it was hidden just now.
+    /// The app that was chosen, unless it was hidden just now. A quick tap that showed nothing opens no Finder window that nobody asked for:
+    /// with a single app open, the Finder is the next one.
     fn end(&mut self) -> Option<App> {
-        let chosen = self.chosen().filter(|_| !self.hid);
+        let chosen = self.chosen().filter(|a| !self.hid && (self.shown || !a.hwnds.is_empty()));
         (self.turn, self.begun, self.shown) = (self.turn + 1, false, false);
         chosen
     }
@@ -266,7 +299,7 @@ impl Sheet {
     }
     /// Said under the lock, so that the page hears it in the right order. The desktop hears it too.
     fn tell(&self, app: &AppHandle) {
-        SHOWN.store(self.shown, SeqCst);
+        BEGUN.store(self.begun, SeqCst);
         if native::has(LABEL) { native::switcher::tell(self.row()); }
         let _ = app.emit("switcher-changed", self.json());
     }
@@ -296,7 +329,18 @@ fn alive(app: &AppHandle) -> bool {
 fn on_key(app: &AppHandle, key: Key) {
     match key {
         Key::Next { back } => next(app, back),
-        Key::Done => if let Some(chosen) = close(app) { go(chosen); },
+        Key::Edge { end } => {
+            let mut s = lock(&SHEET);
+            if s.begun { let at = if end { s.apps.len().saturating_sub(1) } else { 0 }; s.choose(at); s.tell(app); }
+        }
+        Key::Window { back } => {
+            let front = front_now();
+            // Minimised ones stay in the Dock, as on the Mac.
+            let mine = apps(app).into_iter().find(|a| a.hwnds.contains(&front)).map(|a| a.hwnds).unwrap_or_default();
+            let open: Vec<i64> = mine.into_iter().filter(|h| !unsafe { IsIconic(handle(*h)) }.as_bool()).collect();
+            if let Some(h) = other_window(&open, front, back) { raise(h, move || { if !focus(h) { log("the next window did not come to the front"); } }); }
+        }
+        Key::Done => if let Some(chosen) = close(app) { go(app, chosen); },
         Key::Cancel => { close(app); }
         Key::Quit => {
             // The Finder is always there, as on the Mac. A window may ask first whether to save: then its app stays.
@@ -328,7 +372,7 @@ fn next(app: &AppHandle, back: bool) {
     let pressed = Instant::now();
     // The page needs the thread of the windows, which may be busy for seconds, as while the browser starts. What is drawn here does not.
     if !native::has(LABEL) && !alive(app) { return; }
-    note_front(unsafe { GetForegroundWindow() }); // its own event may still be on the way
+    front_now();
     let apps = apps(app);
     if apps.is_empty() { return free_keys(); }
     let (m, k) = *lock(&app.state::<AppState>().monitor);
@@ -460,12 +504,33 @@ impl Newest {
     }
 }
 
-fn go(chosen: App) {
+/// `h` counts as the window in front from now on, though `job` has yet to bring it there.
+fn raise(h: i64, job: impl FnOnce() + Send + 'static) {
     static JOBS: Newest = Newest::new();
     let ticket = JOBS.ticket();
-    crate::background::aside(move || JOBS.run(ticket, || {
-        if !bring(&chosen.hwnds) { log(&format!("{} did not come to the front", chosen.name)); }
-    }));
+    *lock(&COMING) = (h != 0).then(|| (ticket, h, Instant::now()));
+    crate::background::aside(move || {
+        JOBS.run(ticket, job);
+        let mut c = lock(&COMING);
+        if c.is_some_and(|c| c.0 == ticket) { *c = None; }
+    });
+}
+fn go(app: &AppHandle, chosen: App) {
+    let app = app.clone();
+    raise(chosen.hwnds.first().copied().unwrap_or(0), move || {
+        if opens_new(&chosen, is_window) {
+            if let Err(e) = crate::commands::open_target(&app, &chosen.target, None) { log(&e); }
+        } else if !bring(&chosen.hwnds) { log(&format!("{} did not come to the front", chosen.name)); }
+    });
+}
+/// The Finder without a window: a new one, as its icon in the Dock does.
+fn opens_new(a: &App, alive: impl Fn(i64) -> bool) -> bool { a.finder && !a.hwnds.iter().any(|h| alive(*h)) }
+
+fn focus(h: i64) -> bool {
+    vt_win::focus_window(h) || {
+        std::thread::sleep(Duration::from_millis(60));
+        vt_win::focus_window(h)
+    }
 }
 
 /// All windows of an app to the front, the last used one first. Minimised ones stay where they are unless all are.
@@ -474,10 +539,7 @@ fn bring(hwnds: &[i64]) -> bool {
     let open: Vec<i64> = alive.iter().copied().filter(|h| !unsafe { IsIconic(handle(*h)) }.as_bool()).collect();
     let Some(&first) = open.first().or(alive.first()) else { return false };
     if open.is_empty() { crate::genie::pour_out(first); }
-    let came = vt_win::focus_window(first) || {
-        std::thread::sleep(Duration::from_millis(60));
-        vt_win::focus_window(first)
-    };
+    let came = focus(first);
     // The others right behind it. A window that is always on top stays out: next to one the others would become so too.
     let on_top = |h: i64| unsafe { GetWindowLongPtrW(handle(h), GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST.0 != 0;
     let mut behind = if on_top(first) { HWND_TOP } else { handle(first) };
@@ -557,19 +619,23 @@ pub async fn switcher_state(_app: AppHandle) -> Result<Value, String> { Ok(lock(
 /// The pointer chose app number `at`; `go`: open it now.
 #[tauri::command]
 pub async fn switcher_pick(app: AppHandle, at: usize, go: bool) -> Result<(), String> {
-    run(move || { pick(&app, at, go); Ok(()) }).await
+    run(move || { pick(&app, at, None, go); Ok(()) }).await
 }
-/// From a worker thread.
-pub fn pick(app: &AppHandle, at: usize, go: bool) {
+/// From a worker thread. `target`: which app was seen there; the row may have changed since.
+pub fn pick(app: &AppHandle, at: usize, target: Option<&str>, go: bool) {
     {
         let mut s = lock(&SHEET);
-        if !s.shown || at >= s.apps.len() { return; }
+        let Some(at) = place_of(&s.apps, at, target).filter(|_| s.shown) else { return };
         s.choose(at);
     }
     if !go { return; }
     let chosen = close(app);
     free_keys();
-    if let Some(chosen) = chosen { self::go(chosen); }
+    if let Some(chosen) = chosen { self::go(app, chosen); }
+}
+fn place_of(apps: &[App], at: usize, target: Option<&str>) -> Option<usize> {
+    let same = |a: &App| target.is_none_or(|t| a.target == t);
+    if apps.get(at).is_some_and(same) { Some(at) } else { target.and_then(|_| apps.iter().position(same)) }
 }
 
 #[cfg(test)]
@@ -584,7 +650,8 @@ mod tests {
         let all: Vec<i64> = windows.iter().map(|w| w.hwnd).collect();
         in_order(dock::merge(&[], windows, &mut vec![]), used, &all)
     }
-    fn shape(apps: &[App]) -> Vec<(&str, Vec<i64>)> { apps.iter().map(|a| (a.name.as_str(), a.hwnds.clone())).collect() }
+    /// Without the Finder that has no windows.
+    fn shape(apps: &[App]) -> Vec<(&str, Vec<i64>)> { apps.iter().filter(|a| !a.hwnds.is_empty()).map(|a| (a.name.as_str(), a.hwnds.clone())).collect() }
     fn plain(names: &[(&str, i64)]) -> Vec<App> { order(&names.iter().map(|(n, h)| win(*h, n)).collect::<Vec<_>>(), &[]) }
     fn sheet(names: &[(&str, i64)], at: usize) -> Sheet {
         let mut s = Sheet { turn: 0, begun: false, shown: false, hid: false, at: 0, apps: vec![], size: FULL, glass: None };
@@ -607,7 +674,7 @@ mod tests {
         let changes = std::thread::spawn(move || while !e.load(SeqCst) { let _ = a.emit("windows-changed", ()); std::thread::sleep(Duration::from_micros(300)); });
         let (a, t, e) = (app.clone(), told.clone(), end.clone());
         let tells = std::thread::spawn(move || while !e.load(SeqCst) {
-            { let mut s = lock(&SHEET); s.shown = true; s.tell(&a); }
+            { let mut s = lock(&SHEET); (s.begun, s.shown) = (true, true); s.tell(&a); }
             t.fetch_add(1, SeqCst);
         });
         let mut last = 0;
@@ -620,9 +687,9 @@ mod tests {
         end.store(true, SeqCst);
         for t in [changes, tells] { t.join().unwrap(); }
         let mut s = lock(&SHEET);
-        s.shown = false;
+        s.end();
         s.tell(&app);
-        assert!(!SHOWN.load(SeqCst));
+        assert!(!BEGUN.load(SeqCst));
     }
 
     /// The thread of the windows is in the middle of starting the browser: here it never answers at all.
@@ -665,7 +732,67 @@ mod tests {
     #[test]
     fn without_a_history_the_windows_from_front_to_back() {
         assert_eq!(shape(&plain(&[("Mail", 7), ("Word", 8), ("Mail", 9)])), [("Mail", vec![7, 9]), ("Word", vec![8])]);
-        assert!(order(&[], &[1, 2]).is_empty(), "the Finder without windows is not open");
+    }
+
+    #[test]
+    fn the_finder_is_always_there() {
+        let names = |a: &[App]| a.iter().map(|a| a.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&order(&[], &[1, 2])), ["Finder"]);
+        let apps = plain(&[("Mail", 7), ("Word", 8)]);
+        assert_eq!(names(&apps), ["Mail", "Word", "Finder"], "last without a window");
+        assert_eq!(names(&plain(&[("Finder", 6), ("Mail", 7)])), ["Finder", "Mail"], "in its place with one");
+        assert!(opens_new(&apps[2], |_| true) && !opens_new(&apps[0], |_| false), "only the Finder opens a window");
+        let finder = &plain(&[("Finder", 6)])[0];
+        assert!(!opens_new(finder, |_| true) && opens_new(finder, |_| false), "its window closed meanwhile");
+        // Chosen on the sheet it comes; a quick tap that showed nothing leaves everything as it is.
+        for (shown, comes) in [(true, Some("Finder")), (false, None)] {
+            let mut s = sheet(&[("Mail", 7)], 1);
+            s.shown = shown;
+            assert_eq!(s.end().map(|a| a.name).as_deref(), comes);
+        }
+        // It opened a window meanwhile: it stays where it is, and what is chosen stays chosen.
+        let mut s = sheet(&[("Mail", 7), ("Word", 8)], 1);
+        assert!(s.renew(plain(&[("Finder", 9), ("Mail", 7), ("Word", 8)])));
+        assert_eq!((names(&s.apps), s.at), (vec!["Mail".into(), "Word".into(), "Finder".into()], 1));
+    }
+
+    #[test]
+    fn a_second_quick_tap_goes_back_to_where_it_began() {
+        let c = |h, ago: u64| Some((1, h, Instant::now().checked_sub(Duration::from_millis(ago)).unwrap()));
+        assert_eq!((coming(c(5, 0)), coming(None), coming(c(5, 1100))), (Some(5), None, None));
+        // Mail was in front, Word is on its way: it counts as the last used one, so the next tap means Mail.
+        let windows = [win(1, "Mail"), win(2, "Word")];
+        let mut seen = vec![1];
+        assert_eq!(order(&windows, &seen)[first_choice(3, false, false)].name, "Word");
+        used(&mut seen, 2, |_| true);
+        assert_eq!(order(&windows, &seen)[first_choice(3, false, false)].name, "Mail");
+        // It is remembered until its job is done, and only by its own job.
+        let (tx, rx) = channel::<()>();
+        raise(77, move || { let _ = rx.recv(); });
+        assert_eq!(coming(*lock(&COMING)), Some(77));
+        raise(78, || {});
+        assert_eq!(coming(*lock(&COMING)), Some(78));
+        tx.send(()).unwrap();
+        for _ in 0..200 { if lock(&COMING).is_none() { return; } std::thread::sleep(Duration::from_millis(5)); }
+        panic!("never done");
+    }
+
+    #[test]
+    fn the_windows_of_one_app_have_their_turn() {
+        let next = |front, back| other_window(&[30, 10, 20], front, back);
+        assert_eq!([next(10, false), next(20, false), next(30, false)], [Some(20), Some(30), Some(10)]);
+        assert_eq!([next(10, true), next(20, true), next(30, true)], [Some(30), Some(10), Some(20)]);
+        assert_eq!((other_window(&[10], 10, false), other_window(&[], 10, false), next(11, false)), (None, None, None));
+        assert!(real(false, 300, 200) && real(true, 0, 0) && !real(false, 0, 0) && !real(false, 1, 400));
+    }
+
+    #[test]
+    fn the_pointer_means_the_app_it_was_on() {
+        let apps = plain(&[("Word", 1), ("Mail", 2), ("Chrome", 3)]);
+        assert_eq!((place_of(&apps, 1, None), place_of(&apps, 9, None)), (Some(1), None));
+        assert_eq!(place_of(&apps, 2, Some(&apps[2].target)), Some(2));
+        assert_eq!(place_of(&apps, 2, Some(&apps[1].target)), Some(1), "one before it closed");
+        assert_eq!(place_of(&apps, 1, Some("C:\\gone.exe")), None);
     }
 
     #[test]
@@ -711,7 +838,8 @@ mod tests {
         assert_eq!(s.at, 1);
         assert!(!s.renew(plain(&[("Word", 1), ("Chrome", 3), ("Notes", 9)])), "the same: the page is left alone");
         s.at = 2;
-        assert!(s.renew(plain(&[("Word", 1)])) && s.at == 0, "the last ones closed");
+        assert!(s.renew(plain(&[("Word", 1)])) && s.apps[s.at].finder, "the last ones closed: their neighbour");
+        s.at = 0;
         assert!(s.renew(plain(&[("New", 5), ("Word", 1)])) && s.at == 0);
     }
 
@@ -735,6 +863,28 @@ mod tests {
         s.choose(0);
         assert_eq!(s.end().map(|a| a.name), Some("Word".into()));
         assert_eq!(s.json()["apps"].as_array().map(Vec::len), Some(0));
+    }
+
+    /// Which programs get into the row on this PC, and which ones with a visible window with a name do not. Only looks; prints the names of
+    /// programs, never a title.
+    #[test]
+    #[ignore = "prints the names of the open programs"]
+    fn who_is_in_the_row_here() {
+        unsafe extern "system" fn each(h: HWND, to: LPARAM) -> windows::core::BOOL { (*(to.0 as *mut Vec<HWND>)).push(h); true.into() }
+        let mut windows = vt_win::list_windows();
+        windows.retain(is_real);
+        let all: Vec<i64> = windows.iter().map(|w| w.hwnd).collect();
+        let row = in_order(dock::merge(&[], &windows, &mut vec![]), &[], &all);
+        println!("in the row: {:?}", row.iter().map(|a| (a.name.as_str(), a.hwnds.len())).collect::<Vec<_>>());
+        let (mut top, mut out) = (Vec::<HWND>::new(), Vec::new());
+        let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut top as isize)) };
+        for h in top.into_iter().filter(|h| !all.contains(&(h.0 as i64)) && unsafe { IsWindowVisible(*h).as_bool() && GetWindowTextLengthW(*h) > 0 }) {
+            let (mut pid, mut r) = (0, RECT::default());
+            let _ = unsafe { GetWindowThreadProcessId(h, Some(&mut pid)); GetWindowRect(h, &mut r) };
+            out.push(format!("{pid}: {}x{} ex {:x}", r.right - r.left, r.bottom - r.top, unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) }));
+        }
+        println!("left out, by the number of the program: {out:#?}");
+        assert!(row.iter().filter(|a| a.finder).count() == 1);
     }
 
     #[test]

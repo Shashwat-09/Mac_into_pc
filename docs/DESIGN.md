@@ -59,7 +59,7 @@ Plate nearly clear with a thin edge, a dot under open apps. While an app window 
 
 ## Mission Control, app switcher, volume (Ref mission-control, app-switcher, volume-popup)
 - Mission Control: strip 170 high at the top over the whole width, a lighter blurred wallpaper; pictures of the desktops 144x90 with square corners, names 12 under them, the present one in a frame of the accent; round + at the far right. Windows as large as they fit (up to 85% of their size), name under the pointer only. The Dock stays.
-- Switcher: icons 104, pitch 134, sheet padding 24 beside and 23 above, radius 54; the chosen one in a frame of dark grey glass, radius 32, its name 13/600 under it.
+- Switcher: icons 104, pitch 134, sheet padding 24 beside and 23 above, radius 57; the chosen one in a frame of dark grey glass, 120 wide, radius 35, its name 13/600 under it. Its glass is much clearer than that of the other sheets: what lies behind is only 2 soft (theirs: 27), its colours 1.65 times as strong, over them a grey of 149 at a quarter (dark: 44 at a half); a line of white at 14% around it, no shade.
 - Volume and brightness: capsule under the bar at the right, 290x64: sign 22, bar of 16 pieces with slits of 1; no name of the device.
 
 ## Clock screen (Ref login-clock)
@@ -155,7 +155,7 @@ The scene or wallpaper over the whole screen, slowly moving. Date 23/600 at 9% f
 The desktop picture dimmed by a fifth, all windows shrunk so that none covers another, in the places nearest to where they are, corners round, soft shadow; app icon 36 and title 12/600 under the one that has the pointer or the arrow keys, which has an accent edge of 3. Opens and closes in 280 ms from and to the true places. Esc, click on the ground: back. Click, Enter: that window. A strip at the top with "Desktop" and the picture of it; × closes a window under the pointer.
 
 ## App switcher
-A glass sheet in the middle, sizes as in the part macOS 27 (smaller when the icons do not fit the width); the chosen one on a rounded ground with its name 13/600 under it. One icon for each app, last used first, minimised apps too. Q quits, H hides, arrows and the mouse choose. A quick Alt+Tab goes to the last app without showing anything (the sheet comes after 120 ms).
+A glass sheet in the middle, sizes as in the part macOS 27 (smaller when the icons do not fit the width); the chosen one on a rounded ground with its name 13/600 under it. One icon for each app, last used first, minimised apps too; the Finder is always there, last when it has no windows, and then opens one. Q quits, H hides, arrows, Home, End and the mouse choose, ` goes to the left. A quick Alt+Tab goes to the last app without showing anything (the sheet comes after 120 ms), a second one back again. The glass gets denser only when the name could not be read on most of its line; where just a part is too dark or too light, the name has a soft veil of its own (4.5:1). Alt+` goes to the next window of the app in front, with Shift to the one before, without a sheet: only with the left Alt, since the right one is AltGr.
 
 # Everything looks like the Mac
 
