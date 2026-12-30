@@ -2,7 +2,6 @@
 // under this page; they go where mission_place says.
 import { call, on, live, iconUrl, keepDressing, sharp, wallUrl, wallpaperUrl } from "./bridge.js";
 import { contrast } from "./glass.js";
-import { glyph } from "./icons.js";
 import { layout, lower } from "./mission/layout.js";
 
 /** The way in and out, and the way from one place to another in between: LENGTH and SHIFT in crates/vt-win/src/thumbs.rs. */
