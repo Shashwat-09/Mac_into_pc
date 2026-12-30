@@ -92,6 +92,6 @@ export default function mac(ctx, d) {
       return false;
     },
     outside: (e) => editing ? editing.outside(e) : back(),
-    stop: () => { cancelAnimationFrame(following); editing?.stop(); },
+    stop: () => { cancelAnimationFrame(following); editing?.stop(); for (const s of sheets.values()) s.closed?.(); },
   };
 }

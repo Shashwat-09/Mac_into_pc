@@ -20,7 +20,7 @@ export const details = {
   // The same list and the same words as the sheet under the sign in the menu bar (app/src/native/bar/wifi.rs).
   wifi(d, back) {
     const list = el("div", { class: "nets" }), end = rule(), windows = does("The list of networks could not open.", "launch", { target: "ms-availablenetworks:" });
-    let seen = null, was = "", on = null, from = 0, timer = 0, asking = false, way = null; // way: the network that was clicked, until when, and whether that failed
+    let seen = null, was = "", on = null, from = 0, timer = 0, open = false, asking = false, way = null; // way: the network that was clicked, until when, and whether that failed
     const others = () => seen.nets.filter((n) => !n.known && !n.connected), known = () => seen.nets.filter((n) => n.known || n.connected);
     const says = (n) => way?.name === n.name ? way.failed ? "Couldn\u2019t Connect" : "Connecting\u2026" : "";
     function row(n) {
@@ -43,7 +43,7 @@ export const details = {
     /** Reads the list, and again after about 1, 2.5 and 4.5 s, then every 10 s: only as long as the sheet is seen. */
     async function read(scan = false) {
       clearTimeout(timer);
-      if (asking || !list.isConnected || document.hidden) return;
+      if (asking || !open || !list.isConnected) return;
       asking = true;
       if (scan) from = performance.now();
       const all = await quiet("wifi_networks", { scan });
@@ -52,7 +52,7 @@ export const details = {
       if (way && seen?.nets.some((n) => n.connected && n.name === way.name) && !seen.busy) way = null;
       if (way && !way.failed && performance.now() > way.until) way = { name: way.name, failed: true };
       paint();
-      if (!list.isConnected) return;
+      if (!open || !list.isConnected) return;
       const past = performance.now() - from, next = [1000, 2500, 4500].find((t) => t > past);
       timer = setTimeout(read, way && !way.failed ? 1000 : next ? next - past : 10000);
     }
@@ -65,7 +65,9 @@ export const details = {
     }
     d.watch((s, is) => { const now = is("wifi"); if (now === on) return; const first = on === null; on = now; way = null; paint(); if (!first) read(on); });
     const node = sheet("Wi-Fi", head("Wi-Fi", back, toggle(d, "wifi", "Wi-Fi")), list, end, plain("Wi-Fi Settings\u2026", page("network-wifi")));
-    node.opened = () => { way = null; read(true); };
+    node.opened = () => { open = true; way = null; read(true); };
+    // The panel leaves its page as it is when it closes.
+    node.closed = () => { open = false; clearTimeout(timer); };
     return node;
   },
   bluetooth(d, back) {
