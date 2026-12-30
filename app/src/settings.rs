@@ -28,7 +28,7 @@ pub enum Banners { Mac, TopRight, Windows }
 pub enum IconStyle { Default, Dark, Clear, Tinted }
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum AppsView { Window, Full }
+pub enum AppsStyle { Window, Full }
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FinderView { Icons, List, Columns, Gallery }
@@ -83,7 +83,8 @@ pub struct Settings {
     pub icon_tiles: bool,
     /// Launch target -> picture chosen by the user.
     pub icon_custom: BTreeMap<String, String>,
-    pub apps_view: AppsView,
+    /// The first key for this was `apps_view`. It is no longer read: a click in the window had switched many to the full screen, which no Mac has now.
+    pub apps_style: AppsStyle,
     /// File, Edit, View ... in the menu bar.
     pub app_menus: bool,
     pub genie: bool,
@@ -165,7 +166,7 @@ impl Default for Settings {
             autostart: false, magnify: true, icon_size: ICONS, dock_hide: DockHide::Maximized, clock24: false, clock_seconds: false,
             welcomed: false, tray: true, bar_numbers: false, bar_weather: false, bar_percent: false, screenshots: true, dock_date: true, dock_bin: true, weather_place: None, fahrenheit: false,
             mac: true, control_style: ControlStyle::Mac, banners: Banners::Mac, note_stacks: true, icon_style: IconStyle::Default, icon_pack: "auto".into(),
-            icon_tiles: true, icon_custom: BTreeMap::new(), apps_view: AppsView::Window, app_menus: true, genie: true, lights: true, island: true,
+            icon_tiles: true, icon_custom: BTreeMap::new(), apps_style: AppsStyle::Window, app_menus: true, genie: true, lights: true, island: true,
             finder: true, finder_view: FinderView::Icons, finder_hidden: false, frames: true, cursor: true, wallpaper: String::new(), wallpaper_battery: false,
             saver_minutes: 10, saver_lock: false, saver_scene: "wallpaper".into(),
             lock_live: true, lock_here: false, lock_music: true, lock_notes: true, wallpaper_rest: false, mission: true, switcher: true,
@@ -222,7 +223,7 @@ impl Settings {
             "icon_pack" => self.icon_pack = read(key, v)?,
             "icon_tiles" => self.icon_tiles = read(key, v)?,
             "icon_custom" => self.icon_custom = read(key, v)?,
-            "apps_view" => self.apps_view = read(key, v)?,
+            "apps_style" => self.apps_style = read(key, v)?,
             "app_menus" => self.app_menus = read(key, v)?,
             "genie" => self.genie = read(key, v)?,
             "lights" => self.lights = read(key, v)?,
@@ -618,11 +619,25 @@ mod tests {
             "magnify": true, "icon_size": 54, "dock_hide": "maximized", "clock24": false, "clock_seconds": false, "welcomed": false, "pins": [],
             "tray": true, "bar_numbers": false, "bar_weather": false, "bar_percent": false, "screenshots": true, "dock_date": true, "dock_bin": true, "weather_place": null, "fahrenheit": false,
             "mac": true, "control_style": "mac", "banners": "mac", "note_stacks": true, "icon_style": "default", "icon_pack": "auto", "icon_tiles": true,
-            "icon_custom": {}, "apps_view": "window", "app_menus": true, "genie": true, "lights": true, "island": true,
+            "icon_custom": {}, "apps_style": "window", "app_menus": true, "genie": true, "lights": true, "island": true,
             "finder": true, "finder_view": "icons", "finder_hidden": false, "frames": true, "cursor": true, "wallpaper": "", "wallpaper_battery": false,
             "saver_minutes": 10, "saver_lock": false, "saver_scene": "wallpaper", "lock_live": true, "lock_here": false, "lock_music": true, "lock_notes": true,
             "wallpaper_rest": false, "mission": true, "switcher": true,
             "caps": true, "folders": true, "desktop": true, "widgets": true, "widget_style": "auto", "hud": true, "glassy": true, "glass_amount": 50, "window_glass": false, "controls": [], "desktop_corner": true, "open_save_mac": true }));
+    }
+
+    #[test]
+    fn everybody_gets_the_apps_window_once_and_the_full_screen_only_when_chosen_again() {
+        let d = folder("apps");
+        std::fs::write(d.join("settings.json"), br#"{"mac":true,"apps_view":"full","clock24":true,"finder":true,"caps":true}"#).unwrap();
+        let s = load(&d, || panic!("not a first run"));
+        assert_eq!((s.apps_style, s.clock24), (AppsStyle::Window, true));
+        let full = s.patched(&json!({ "apps_style": "full" })).unwrap();
+        save(&d, &full).unwrap();
+        assert!(!std::fs::read_to_string(d.join("settings.json")).unwrap().contains("apps_view"), "the old key is gone");
+        assert_eq!(load(&d, Vec::new).apps_style, AppsStyle::Full);
+        assert!(s.patched(&json!({ "apps_style": "tiny" })).is_err());
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]

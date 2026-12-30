@@ -1,5 +1,5 @@
 //! Making, placing, showing and hiding our windows. All places are physical pixels, those of bars and popups on the primary monitor.
-use crate::{backdrop::{self, Glass}, dialogs, native::{self, browser, Word}, settings::{AppsView, ControlStyle, Skin, Theme}, small, state::{self, lock, AppState}};
+use crate::{backdrop::{self, Glass}, dialogs, native::{self, browser, Word}, settings::{AppsStyle, ControlStyle, Skin, Theme}, small, state::{self, lock, AppState}};
 use std::{
     collections::HashMap,
     path::Path,
@@ -42,8 +42,9 @@ fn panel_width(view: &str, style: ControlStyle) -> f64 {
 }
 const PANELS: [&str; 13] = ["logo", "app", "file", "edit", "view", "go", "window", "help", "control", "today", "weather", "tray", "notes"];
 const SEARCH: f64 = 520.0;
-/// The Apps window, and a banner.
+/// The Apps window, and a banner. One line of apps is ROW high.
 const APPS: (f64, f64) = (844.0, 616.0);
+const ROW: f64 = 102.0;
 const BANNER: f64 = 344.0;
 /// Around the glass sheet of a popup, inside its window: room for the shadow. Above only what separates it from the menu bar,
 /// so that the menu bar stays free. Same values in popup.css.
@@ -119,9 +120,13 @@ fn search_place(m: Rect, room: Rect, k: f64, w: i32, h: i32) -> Rect {
     let x = (m.x + (m.w - w) / 2).min(room.x + room.w - w - edge).max(room.x + edge);
     Rect { x, y, w, h: h.min(room.y + room.h - edge - y) }
 }
+/// The size it has on the Mac, but at most 58 % of the screen's width and 62 % of its height: lower by whole lines, so that the last one is always cut
+/// at the same place (ui/apps.js counts the width in the same way). Its top is a little higher than that of the search, as on the Mac.
 fn apps_place(m: Rect, room: Rect, k: f64) -> Rect {
-    let (w, h) = (px(APPS.0, k), px(APPS.1, k));
-    search_place(m, room, k, w, h)
+    let (wide, high) = (m.w as f64 / k, m.h as f64 / k);
+    let (w, h) = (APPS.0.min((0.58 * wide).floor()), APPS.1 - ROW * ((APPS.1 - 0.62 * high).max(0.0) / ROW).ceil().min(3.0));
+    let y = (m.y + (m.h as f64 * 0.157).round() as i32).max(room.y + px(EDGE, k));
+    Rect { y, ..search_place(m, room, k, px(w, k), px(h, k)) }
 }
 /// Under the menu bar at the right edge.
 fn banner_place(m: Rect, room: Rect, k: f64, w: i32, h: i32) -> Rect {
@@ -693,7 +698,7 @@ pub fn open_search(app: &AppHandle) -> Result<(), String> {
 pub fn toggle_search(app: &AppHandle) { if let Err(e) = open_search(app) { state::log(&e); } }
 
 pub fn open_launchpad(app: &AppHandle) -> Result<(), String> {
-    if lock(&app.state::<AppState>().settings).apps_view == AppsView::Window { return open_apps(app); }
+    if lock(&app.state::<AppState>().settings).apps_style == AppsStyle::Window { return open_apps(app); }
     let w = ensure(app, "launchpad")?;
     match clicked(app, "launchpad", &w, "launchpad", 0.0) {
         Click::Close => hide(app, "launchpad"),
@@ -1077,6 +1082,11 @@ mod tests {
     #[test]
     fn search_is_centred_and_starts_at_16_percent() {
         assert_eq!(search_place(M, M, 1.0, 520, 84), Rect { x: 700, y: 173, w: 520, h: 84 });
+        // The Apps window: css px of three screens, at three scales.
+        let apps = |w: i32, h: i32, k: f64| { let m = Rect { x: 0, y: 0, w, h }; let r = apps_place(m, m, k); let css = |v: i32| (v as f64 / k).round() as i32; (css(r.x), css(r.y), css(r.w), css(r.h)) };
+        assert_eq!(apps(2560, 1600, 1.5), (431, 167, 844, 616));
+        assert_eq!(apps(1280, 720, 1.0), (269, 113, 742, 412));
+        assert_eq!(apps(5120, 2880, 2.0), (858, 226, 844, 616));
         assert_eq!(search_place(M, Rect { h: 300, ..M }, 1.0, 680, 640).h, 300 - 8 - 173, "not over the taskbar");
     }
 

@@ -13,11 +13,11 @@ const PLATE = 32;
  *  the sheet may be higher than it. outside(e): a press beside the sheet; true: it was for the view, and nothing closes.
  *  clear: () => true while the glass of loose pieces is to be as clear as that of the Control Center. White signs need 3:1 there and the
  *  words bring a soft shade of their own (--pale, panel/controls/mac.css); it needs a tone with "!".
- *  cap: the most light the clear glass lets through (glass.js); with it words need no shade.
+ *  cap: the most light the clear glass lets through (glass.js); with it words need no shade. soft, fit: blur and measured numbers of that glass.
  *  tone: what "auto" means for this sheet: "auto" (by what lies behind), "light" or "dark". With a "!" at its end it also wins over
  *  the theme: the Control Center of the Mac has white text in both themes.
  *  hang: () => true for a sheet that hangs at the right, under its sign in the menu bar or at the edge of the screen. */
-export function popup(sheet, { width, dressed, radius, cover, height = () => 0, outside = () => false, clear = () => false, cap = 0, hang = () => false, tone = () => "auto" }) {
+export function popup(sheet, { width, dressed, radius, cover, height = () => 0, outside = () => false, clear = () => false, cap = 0, soft, fit: numbers, hang = () => false, tone = () => "auto" }) {
   const pane = glass(sheet, { toned: relight, radius, cover });
   let open = false, turn = 0, look = null, closed = -Infinity, lies = null, seen = null, first = null;
   const bare = []; // { glass, laid }
@@ -27,7 +27,7 @@ export function popup(sheet, { width, dressed, radius, cover, height = () => 0, 
     host.className = "clear loose"; host.setAttribute("aria-hidden", "true");
     host.querySelectorAll = (q) => [...sheet.querySelectorAll(q)].slice(i * PLATE, (i + 1) * PLATE);
     sheet.prepend(host);
-    const p = { host, glass: glass(host, { bare: true, cap, toned: relight }), laid: null };
+    const p = { host, glass: glass(host, { bare: true, cap, soft, fit: numbers, toned: relight }), laid: null };
     new ResizeObserver(shades).observe(host); // after the one of the glass, which has drawn by then
     return p;
   };

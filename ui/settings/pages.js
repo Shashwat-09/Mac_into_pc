@@ -314,7 +314,7 @@ const keys = (name, text, need) => {
 /** The app listens to one of the two. */
 const spotlight = () => { const r = keys("Open Spotlight", "Alt + Space"); drawn("win_key", (v) => r.node.querySelector(".combo").replaceChildren(...combo(v ? "Windows key" : "Alt + Space"))); return r; };
 const search = () => [group(spotlight()), words("Spotlight finds apps, files and settings, and works out sums, units and currencies."),
-  head("Applications", "spotlight & apps launchpad"), group(picks("apps_view", "Show apps", "What the Apps icon in the Dock opens.", [["window", "In a Window", launcher(false)], ["full", "On the Full Screen", launcher(true)]]))];
+  head("Applications", "spotlight & apps launchpad"), group(picks("apps_style", "Apps", "What the Apps icon in the Dock opens.", [["window", "Window (as on the Mac)", launcher(false)], ["full", "Full Screen", launcher(true)]]))];
 const keyboard = () => [group(flip("win_key", "Windows key opens Spotlight", "Win + E and the other shortcuts keep working.")), head("Keyboard Shortcuts"),
   group(spotlight(), keys("Open the Finder", "Win + E", ["folders", "finder"]), keys("Next app", "Alt + Tab", "switcher"), keys("Mission Control", "Win + Tab", "mission"), keys("Quick Look at the selected file", "Space", "space_preview")),
   head("Screenshots"), group(flip("screenshots", "Take screenshots with Mac_into_pc", "They are saved in Pictures, in the folder Screenshots.", { also: "saved in capture picture screen" }),

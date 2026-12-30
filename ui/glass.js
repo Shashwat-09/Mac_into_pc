@@ -50,7 +50,7 @@ export function solve(samples, want = "auto", skin = "glass", dark = true, bare 
 
 const VERT = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
-uniform sampler2D soft,clear;uniform vec2 size;uniform vec4 map;uniform vec3 tint;uniform float a,k,dark,cap;
+uniform sampler2D soft,clear;uniform vec2 size;uniform vec4 map,fit;uniform vec3 tint,fit2;uniform float a,k,dark,cap;
 uniform vec4 cell[32];uniform float round_[32];uniform int n;
 vec4 B;float R;
 float at_(vec2 p,vec4 b,float r){vec2 q=abs(p-b.xy-b.zw*.5)-b.zw*.5+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
@@ -63,10 +63,15 @@ void main(){
   vec2 e=vec2(.6,0.);vec2 o=normalize(vec2(box(p+e.xy)-box(p-e.xy),box(p+e.yx)-box(p-e.yx))+1e-5);
   float deep=min(20.,min(B.z,B.w)*.32),rim=clamp(1.-d/deep,0.,1.),bend=rim*rim*rim;
   vec2 at=(p-o*bend*deep*2.3-map.xy)/map.zw;
-  vec3 c=lively(mix(texture2D(soft,at).rgb,texture2D(clear,at).rgb,bend*.75));
+  vec3 c=mix(texture2D(soft,at).rgb,texture2D(clear,at).rgb,bend*.75);
+  // fit: light and colour each by a straight line that rises from the top of the piece to its foot, plus a little light of its own.
+  if(fit2.z>0.){float t=clamp((p.y-B.y)/B.w,0.,1.),g=dot(c,vec3(.299,.587,.114));c=mix(g*mix(fit.x,fit.y,t)+(c-g)*mix(fit.z,fit.w,t)+fit2.x,c,fit2.y);}
+  else c=lively(c);
   c=mix(c,tint,a*(1.-bend*.45));
+  // Its brightest places stop at a limit, all others stay as they were measured.
+  if(fit2.z>0.){c=max(c,0.);c*=pow(1.+pow(dot(pow(c,vec3(2.2)),vec3(.2126,.7152,.0722))/fit2.z,8.),-.0568);}
   // Held under the light that white words allow, softly and with its colour: dark places stay as they are.
-  if(cap>0.){c=max(c,0.);float t=dot(pow(c,vec3(2.2)),vec3(.2126,.7152,.0722))/cap;c*=pow(1.+t*t*t,-.1515);}
+  else if(cap>0.){c=max(c,0.);float t=dot(pow(c,vec3(2.2)),vec3(.2126,.7152,.0722))/cap;c*=pow(1.+t*t*t,-.1515);}
   // Light falls from above, a little from the left; the lower edge catches what comes through. Hardly any at the sides. A large sheet shines less.
   float side=dot(o,normalize(vec2(-.28,-.96))),edge=mix(1.,.5,smoothstep(150.,260.,min(B.z,B.w)));
   float line=smoothstep(1.15,.2,abs(d-.6)),glow=smoothstep(8.,0.,d);
@@ -79,8 +84,10 @@ void main(){
 /** sheet: the element the glass lies under (position: relative). Call show() with a picture, then resize() is automatic.
     Every .cell inside a .sheet.loose is its own piece of glass and nothing is between them (32 at most): call draw() when
     cells came or went, move() when they only moved. Else the whole sheet is one piece.
-    cap: the most light (0 to 1, as lum() counts) that may come through; then no tint is needed for white words. */
-export function glass(sheet, { radius = 22, bare = false, cover = 0, cap = 0, toned = () => {} } = {}) {
+    cap: the most light (0 to 1, as lum() counts) that may come through; then no tint is needed for white words.
+    soft: the blur in css px. fit: dark glass by measured numbers instead of the tint: { light: [top, foot], colour: [top, foot], add: 0 to 255,
+    most: as cap }. The slider at 55 is that glass itself; below it clears up, above it gets a tint. */
+export function glass(sheet, { radius = 22, bare = false, cover = 0, cap = 0, soft = 27, fit = null, toned = () => {} } = {}) {
   const canvas = document.createElement("canvas");
   canvas.className = "glass"; canvas.setAttribute("aria-hidden", "true"); sheet.prepend(canvas);
   const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
@@ -94,7 +101,7 @@ export function glass(sheet, { radius = 22, bare = false, cover = 0, cap = 0, to
     gl.useProgram(prog); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, "p"); gl.vertexAttribPointer(gl.getAttribLocation(prog, "p"), 2, gl.FLOAT, false, 0, 0);
-    u = Object.fromEntries(["soft", "clear", "size", "map", "tint", "a", "k", "dark", "cap", "cell", "round_", "n"].map((n) => [n, gl.getUniformLocation(prog, n)]));
+    u = Object.fromEntries(["soft", "clear", "size", "map", "tint", "a", "k", "dark", "cap", "fit", "fit2", "cell", "round_", "n"].map((n) => [n, gl.getUniformLocation(prog, n)]));
     gl.uniform1i(u.soft, 0); gl.uniform1i(u.clear, 1);
     if (ground) upload();
   };
@@ -109,8 +116,8 @@ export function glass(sheet, { radius = 22, bare = false, cover = 0, cap = 0, to
   setup();
 
   /** Blur on a small canvas. The picture is first laid down a bit larger, so its own edge never fades to nothing. */
-  const blurred = (img, w, h, px) => {
-    const c = new OffscreenCanvas(w, h), x = c.getContext("2d", { willReadFrequently: px > 8 });
+  const blurred = (img, w, h, px, read = false) => {
+    const c = new OffscreenCanvas(w, h), x = c.getContext("2d", { willReadFrequently: read });
     x.drawImage(img, -px, -px, w + 2 * px, h + 2 * px); x.filter = `blur(${px}px)`; x.drawImage(img, 0, 0, w, h);
     return c;
   };
@@ -147,6 +154,7 @@ export function glass(sheet, { radius = 22, bare = false, cover = 0, cap = 0, to
     gl.uniform4fv(u.cell, new Float32Array(list.length ? list.flatMap((c) => c.slice(0, 4)) : 4)); gl.uniform1fv(u.round_, new Float32Array(list.length ? list.map((c) => c[4]) : 1)); gl.uniform1i(u.n, list.length);
     gl.uniform2f(u.size, w, h); gl.uniform1f(u.k, k); gl.uniform1f(u.a, s.alpha);
     gl.uniform3f(u.tint, ...s.tint.map((v) => v / 255)); gl.uniform1f(u.dark, s.tone === "dark" ? 1 : 0); gl.uniform1f(u.cap, s.tone === "dark" ? cap : 0);
+    gl.uniform4f(u.fit, ...(fit ? [...fit.light, ...fit.colour] : [0, 0, 0, 0])); gl.uniform3f(u.fit2, ...(fit ? [fit.add / 255, s.open, fit.most] : [0, 0, 0]));
     gl.uniform4f(u.map, ground.map.x, ground.map.y, ground.map.w, ground.map.h);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -156,6 +164,7 @@ export function glass(sheet, { radius = 22, bare = false, cover = 0, cap = 0, to
     last = null;
     if (!w || !h || !look) return;
     const s = solve(ground ? sample(h) : [], look.want, ground ? look.skin : "solid", look.dark, bare, typeof cover === "function" ? cover() : cover, cap > 0), root = document.documentElement;
+    if (fit) { const m = amount(); s.alpha = Math.max(look.skin === "smoke" ? .5 : 0, (m - .55) / .45 * .7); s.open = Math.max(0, (.55 - m) / .55 * .5); }
     root.dataset.theme = s.tone;
     // White wells cannot be seen on white: there they turn into faint shade.
     root.toggleAttribute("data-white", !!ground && s.tone === "light" && s.tint.every((v) => v > 247) && s.white);
@@ -178,7 +187,7 @@ export function glass(sheet, { radius = 22, bare = false, cover = 0, cap = 0, to
       if (url && skin !== "solid") try {
         const img = await createImageBitmap(await (await fetch(url)).blob());
         const w = Math.max(8, Math.round(map.w / 3)), h = Math.max(8, Math.round(map.h / 3));
-        next = { map, soft: blurred(img, w, h, 9), clear: blurred(img, w * 2, h * 2, 2) };
+        next = { map, soft: blurred(img, w, h, soft / 3, true), clear: blurred(img, w * 2, h * 2, 2) };
         img.close();
       } catch (e) { console.warn("glass", e); }
       ground = next;

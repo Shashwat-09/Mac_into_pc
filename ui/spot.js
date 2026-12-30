@@ -5,13 +5,14 @@ import { popup } from "./popup.js";
 const asks = ["(prefers-reduced-transparency: reduce)", "(prefers-contrast: more)", "(forced-colors: active)"].map((q) => matchMedia(q));
 
 /** The popup on the clear glass of the Control Center, with white words in both themes, as on the Mac. CAP holds the brightest
-    places back, and spot.css puts a soft shade behind the letters, so every word has 4.5:1. Who wants plain grounds gets the sheet of the theme. */
+    places back, and spot.css puts a soft shade behind the letters, so every word has 4.5:1. Who wants plain grounds gets the sheet of the theme.
+    more: what else popup() should know, as the numbers of another glass. */
 const CAP = .18;
-export function spot(sheet, width, dressed) {
+export function spot(sheet, width, dressed, more = {}) {
   let d = null;
   dressed.then((v) => { d = v; });
   const clear = () => d?.settings()?.skin !== "solid" && !asks.some((q) => q.matches);
-  const pop = popup(sheet, { width, dressed, clear, cap: CAP, tone: () => clear() ? "dark!" : "auto" });
+  const pop = popup(sheet, { width, dressed, clear, cap: CAP, tone: () => clear() ? "dark!" : "auto", ...more });
   listen("settings-changed", () => { if (pop.open) pop.draw(); });
   return pop;
 }
