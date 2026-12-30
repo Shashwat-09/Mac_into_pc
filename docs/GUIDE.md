@@ -20,7 +20,7 @@ What every part does, what it changes on your PC and how to switch it off.
 - **Volume**: the volume keys show a small sheet at the top right.
 - **Green button**: rest the pointer on it for halves, quarters and full screen.
 - **Force Quit** in the Mac_into_pc menu ends an app that does not answer.
-- **App switcher** with Alt + Tab and **Mission Control** with Win + Tab. These and the Mac windows have their own switches in Settings, Desktop & Dock.
+- **App switcher** with Alt + Tab and **Mission Control** with Win + Tab: all open windows side by side, the names of your desktops at the top. Move the mouse up there and the names become pictures, with a + for a new desktop. Delete closes the chosen window. A window of Mac_into_pc itself, like the Finder, can be dragged onto another desktop; Windows does not allow that for other programs. These and the Mac windows have their own switches in Settings, Desktop & Dock.
 - **Wallpaper**: your Windows picture, one of four slowly moving scenes, or a film or picture of your own. On battery it stands still unless you allow it to move.
 - **Live lock screen**: "Lock Screen" in the Mac_into_pc menu, in Control Center or in Spotlight shows your moving wallpaper with a large clock, what is playing and how many messages wait, without their text. The first key or click locks the PC for real, and you sign in at Windows as always. See Lock screen below.
 - **Screen saver**: a large clock over a moving picture when nobody has used the PC for 10 minutes. Any key or a move of the mouse ends it. It is not a lock: everybody can do that, unless "Require signing in after the screen saver" is on in Settings, Lock Screen. Even then the PC is open if Mac_into_pc is ended by force while the clock is up.

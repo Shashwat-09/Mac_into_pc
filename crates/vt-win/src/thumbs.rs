@@ -1,7 +1,7 @@
 //! Live pictures of other windows (DWM thumbnails) for Mission Control and the app switcher.
 //!
 //! `show` puts one picture into a window of ours. `Stage` is the ground of Mission Control: a plain window over the whole
-//! primary monitor with the dimmed desktop and the pictures of all windows, which it moves on a thread of its own in step with
+//! primary monitor with the desktop and the pictures of all windows, which it moves on a thread of its own in step with
 //! the screen. What is written and clicked lies in a see-through window above it. All coordinates are physical pixels.
 //!
 //! Every update of a picture costs time, so while things move there is one picture for each window, with square corners.
@@ -127,9 +127,11 @@ pub fn on_primary(hwnd: i64) -> bool {
 
 // ---------------------------------------------------------------- places and motion, without Windows
 
+/// The way in and the way out, and the way from one place to another in between. MOVE and SHIFT in ui/mission.js are the same.
 const LENGTH: Duration = Duration::from_millis(280);
-/// The desktop loses a fifth of its light: it stands over black.
-const DIM: f64 = 0.2;
+const SHIFT: Duration = Duration::from_millis(230);
+/// The strip with the desktops, css px, as in ui/mission.js: on the way out it goes up by its height, and the small desktop with it.
+const STRIP: f64 = 170.0;
 /// At rest: at most so many pictures for all windows together.
 const BUDGET: usize = 480;
 const MOST_ROWS: usize = 10;
@@ -200,44 +202,51 @@ struct Piece {
     hwnd: i64,
     from: Place,
     to: Place,
-    /// Does not travel: it fades in at its place. The small desktop, and a window that got no place fades out.
-    fades: bool,
 }
 
-/// Everything that moves. `lift`: 0 is the desktop as it is, 1 is Mission Control.
+/// Everything that moves. The desktop behind it stays as it is, as on the Mac.
 #[derive(Default)]
 struct Scene {
     pieces: Vec<Piece>,
-    from: f64,
-    to: f64,
+    /// All have their place in Mission Control, or are on their way there.
+    open: bool,
     t: f64,
+    length: Duration,
 }
 impl Scene {
     /// The moment comes from the clock: after a slow frame the next one is further on, and the end stays where it is.
     /// False: this is the last frame.
     fn tick(&mut self, since: Duration, still: bool) -> bool {
-        self.t = if still { 1.0 } else { (since.as_secs_f64() / LENGTH.as_secs_f64()).min(1.0) };
+        self.t = if still { 1.0 } else { (since.as_secs_f64() / self.length.as_secs_f64()).min(1.0) };
         self.t < 1.0
     }
-    fn lift(&self) -> f64 {
-        self.from + (self.to - self.from) * ease(self.t)
-    }
     fn at(&self, p: &Piece) -> Place {
-        if p.fades { p.to } else { p.from.towards(p.to, ease(self.t)) }
+        p.from.towards(p.to, ease(self.t))
     }
     fn add(&mut self, hwnd: i64, at: Rect) {
         let at = Place::from(at);
-        self.pieces.push(Piece { hwnd, from: at, to: at, fades: hwnd == DESKTOP });
+        self.pieces.push(Piece { hwnd, from: at, to: at });
     }
-    /// From wherever everything is now. `goal` None: it stays where it is.
-    fn go(&mut self, lift: f64, goal: impl Fn(i64) -> Option<Rect>) {
+    /// From wherever everything is now. `goal` None: it stays where it is. What had no size yet was not to be seen: it begins at its place.
+    fn go(&mut self, open: bool, goal: impl Fn(i64) -> Option<Rect>) {
         let now: Vec<Place> = self.pieces.iter().map(|p| self.at(p)).collect();
-        self.from = self.lift();
+        self.length = if self.open && open { SHIFT } else { LENGTH };
         for (p, now) in self.pieces.iter_mut().zip(now) {
-            p.from = now;
             p.to = goal(p.hwnd).map_or(now, Place::from);
+            p.from = if now.w > 0.0 { now } else { p.to };
         }
-        (self.to, self.t) = (lift, 0.0);
+        (self.open, self.t) = (open, 0.0);
+    }
+    /// There at once, whatever the others do.
+    fn put(&mut self, hwnd: i64, at: Rect) {
+        for p in self.pieces.iter_mut().filter(|p| p.hwnd == hwnd) {
+            (p.from, p.to) = (at.into(), at.into());
+        }
+    }
+    /// Where the small desktop is once it has gone up with the strip. None: it has no place.
+    fn above(&self, scale: f64) -> Option<Rect> {
+        let r = self.at(self.pieces.iter().find(|p| p.hwnd == DESKTOP)?).px();
+        (r.w > 0).then(|| Rect { y: r.y - (STRIP * scale).round() as i32, ..r })
     }
     /// The window comes before all others.
     fn raise(&mut self, hwnd: i64) {
@@ -288,6 +297,7 @@ enum Wish {
     /// Front to back.
     Show { items: Vec<Item>, monitor: Rect, scale: f64, below: i64 },
     Place(Vec<(i64, Rect)>),
+    Carry(i64, Rect),
     Back(Option<i64>),
     Remove(i64),
     Hide,
@@ -427,8 +437,8 @@ impl Ground {
         let desktop = desktop_window()?;
         Some(Ground { thumb: Thumb::new(host, desktop)?, part: desktop_part(desktop, monitor)? })
     }
-    fn draw(&self, monitor: Rect, lift: f64) {
-        self.thumb.draw(Some(self.part), Rect { x: 0, y: 0, ..monitor }, (255.0 * (1.0 - DIM * lift)).round() as u8);
+    fn draw(&self, monitor: Rect) {
+        self.thumb.draw(Some(self.part), Rect { x: 0, y: 0, ..monitor }, 255);
     }
 }
 
@@ -461,6 +471,8 @@ struct Show {
     scale: f64,
     leaving: bool,
     moving: Option<Instant>,
+    /// This one follows the pointer.
+    carried: Option<i64>,
     /// The user wants no animations.
     still: bool,
     rest: Option<Rest>,
@@ -474,15 +486,13 @@ struct Show {
 impl Show {
     /// Draws everything as it is now. Pictures of windows that are gone are taken out.
     fn draw(&mut self) {
-        let lift = self.scene.lift();
         if let Some(g) = &self.ground {
-            g.draw(self.monitor, lift);
+            g.draw(self.monitor);
         }
         let mut dead = Vec::new();
         for p in &self.scene.pieces {
             let Some(film) = self.films.iter().find(|f| f.hwnd == p.hwnd) else { continue };
-            let opacity = if p.fades { (255.0 * lift).round() as u8 } else { 255 };
-            if !film.thumb.draw(Some(film.part), self.on_stage(p), opacity) {
+            if !film.thumb.draw(Some(film.part), self.on_stage(p), 255) {
                 dead.push(p.hwnd);
             }
         }
@@ -587,7 +597,7 @@ impl Actor {
     fn round_off(&self) -> bool {
         let mut show = self.show.borrow_mut();
         let Some(show) = show.as_mut() else { return false };
-        if show.moving.is_some() || show.leaving || show.scene.to < 1.0 {
+        if show.moving.is_some() || show.leaving || show.carried.is_some() || !show.scene.open {
             return false;
         }
         if show.old.pop().is_some() {
@@ -597,7 +607,7 @@ impl Actor {
         let Some(mut rest) = show.rest.take() else {
             let ground = Ground::new(host, monitor);
             if let Some(g) = &ground {
-                g.draw(monitor, 1.0);
+                g.draw(monitor);
             }
             let todo: Vec<i64> = show.scene.pieces.iter().map(|p| p.hwnd).collect();
             let rows = corner_rows(todo.len());
@@ -663,10 +673,22 @@ impl Actor {
                 }
             }
             Wish::Place(slots) => self.go(false, |hwnd| slots.iter().find(|s| s.0 == hwnd).map(|s| s.1), None),
+            Wish::Carry(hwnd, to) => {
+                let mut show = self.show.borrow_mut();
+                let Some(show) = show.as_mut().filter(|s| !s.leaving) else { return };
+                if show.carried != Some(hwnd) {
+                    self.on_top(show, hwnd);
+                    show.carried = Some(hwnd);
+                }
+                show.scene.put(hwnd, to);
+                show.draw();
+                self.unround(show);
+            }
             Wish::Back(top) => {
                 self.free_esc();
+                let desktop = self.show.borrow().as_ref().and_then(|s| s.scene.above(s.scale));
                 // Asked anew: a window may have moved meanwhile.
-                self.go(true, |hwnd| if hwnd == DESKTOP { None } else { frame(hwnd) }, top);
+                self.go(true, |hwnd| if hwnd == DESKTOP { desktop } else { frame(hwnd) }, top);
             }
             Wish::Remove(hwnd) => {
                 if let Some(show) = self.show.borrow_mut().as_mut() {
@@ -689,6 +711,7 @@ impl Actor {
             scale: scale.max(0.5),
             leaving: false,
             moving: None,
+            carried: None,
             still: still(),
             rest: None,
             old: Vec::new(),
@@ -711,6 +734,15 @@ impl Actor {
         show
     }
 
+    /// Its picture is registered anew, so that it lies above the others.
+    fn on_top(&self, show: &mut Show, hwnd: i64) {
+        if let Some(film) = Film::new(self.host.0, hwnd, show.monitor) {
+            show.films.retain(|f| f.hwnd != hwnd);
+            show.films.push(film);
+            show.scene.raise(hwnd);
+        }
+    }
+
     fn go(&self, leaving: bool, goal: impl Fn(i64) -> Option<Rect>, top: Option<i64>) {
         let mut show = self.show.borrow_mut();
         let Some(show) = show.as_mut() else { return };
@@ -718,12 +750,7 @@ impl Actor {
             return; // there is no way back from the way back
         }
         if let Some(top) = top.filter(|&t| t != DESKTOP) {
-            // Its picture is registered anew, so that it lies above the others.
-            if let Some(film) = Film::new(self.host.0, top, show.monitor) {
-                show.films.retain(|f| f.hwnd != top);
-                show.films.push(film);
-                show.scene.raise(top);
-            }
+            self.on_top(show, top);
         }
         for film in show.films.iter_mut().filter(|f| f.hwnd != DESKTOP) {
             if let Some(size) = film.thumb.size().filter(|&s| s != film.size) {
@@ -735,7 +762,8 @@ impl Actor {
             self.unround(show);
         }
         show.leaving = leaving;
-        show.scene.go(if leaving { 0.0 } else { 1.0 }, goal);
+        show.carried = show.carried.filter(|&h| goal(h).is_none()); // with a place it is let go
+        show.scene.go(!leaving, goal);
         show.moving = Some(Instant::now());
         hold(&self.shared.beats).clear();
     }
@@ -885,6 +913,10 @@ impl Stage {
     pub fn place(&self, slots: Vec<(i64, Rect)>) -> bool {
         self.wish(Wish::Place(slots))
     }
+    /// This window follows the pointer: there at once, above the others, until `place` names it again.
+    pub fn carry(&self, hwnd: i64, to: Rect) -> bool {
+        self.wish(Wish::Carry(hwnd, to))
+    }
     /// All to their true places, `top` above the others. Then the stage hides and tells `Event::Back`.
     pub fn back(&self, top: Option<i64>) -> bool {
         self.wish(Wish::Back(top))
@@ -984,28 +1016,62 @@ mod tests {
     #[test]
     fn everything_goes_to_its_slot_and_back() {
         let mut s = scene();
-        assert_eq!((s.lift(), at(&s, 1)), (0.0, r(100, 100, 800, 600)));
-        s.go(1.0, |h| match h { 1 => Some(r(50, 200, 400, 300)), DESKTOP => Some(r(900, 50, 120, 68)), _ => None });
+        assert_eq!(at(&s, 1), r(100, 100, 800, 600));
+        s.go(true, |h| match h { 1 => Some(r(50, 200, 400, 300)), DESKTOP => Some(r(900, 50, 120, 68)), _ => None });
         assert_eq!(at(&s, 1), r(100, 100, 800, 600), "it begins where it is");
         assert_eq!(at(&s, DESKTOP), r(900, 50, 120, 68), "the small desktop does not travel");
         s.t = 1.0;
-        assert_eq!((s.lift(), at(&s, 1)), (1.0, r(50, 200, 400, 300)));
+        assert_eq!(at(&s, 1), r(50, 200, 400, 300));
         assert_eq!(at(&s, 2), r(0, 0, 1920, 1080), "no slot: it stays");
-        s.go(0.0, |h| (h == 1).then_some(r(100, 100, 800, 600)));
+        s.go(false, |h| (h == 1).then_some(r(100, 100, 800, 600)));
         s.t = 1.0;
-        assert_eq!((s.lift(), at(&s, 1)), (0.0, r(100, 100, 800, 600)));
-        assert_eq!(at(&s, DESKTOP), r(900, 50, 120, 68), "it fades where it is");
+        assert_eq!(at(&s, 1), r(100, 100, 800, 600));
+        assert_eq!(at(&s, DESKTOP), r(900, 50, 120, 68), "no goal: it stays");
+    }
+
+    #[test]
+    fn the_strip_grows_and_the_small_desktop_comes_down_with_it() {
+        let mut s = scene();
+        assert_eq!(s.above(1.5), None, "it has no place yet");
+        s.go(true, |h| match h { 1 => Some(r(50, 90, 400, 300)), DESKTOP => Some(r(900, -146, 216, 135)), _ => None });
+        assert_eq!((at(&s, DESKTOP), s.length), (r(900, -146, 216, 135), LENGTH), "above the screen, without a way");
+        s.t = 1.0;
+        s.go(true, |h| match h { 1 => Some(r(50, 290, 400, 300)), DESKTOP => Some(r(900, 79, 216, 135)), _ => None });
+        assert_eq!(s.length, SHIFT);
+        assert!(s.tick(Duration::from_millis(115), false));
+        // Half of the time is seven eighths of the way, for all of them. The page counts the same.
+        assert_eq!((at(&s, 1).y, at(&s, DESKTOP).y), (90 + 175, 51));
+        assert!(!s.tick(Duration::from_millis(230), false));
+        assert_eq!(s.above(1.5), Some(r(900, 79 - 255, 216, 135)), "on the way out it goes up by the height of the strip");
+        s.go(false, |_| None);
+        assert_eq!(s.length, LENGTH);
+    }
+
+    #[test]
+    fn a_carried_window_follows_the_pointer_while_the_others_move() {
+        let mut s = scene();
+        s.go(true, |_| Some(r(50, 90, 400, 300)));
+        s.t = 1.0;
+        s.put(1, r(300, 200, 400, 300));
+        s.go(true, |h| (h != 1).then_some(r(50, 290, 400, 300)));
+        s.t = 0.5;
+        s.put(1, r(310, 150, 380, 280));
+        s.t = 0.6;
+        assert_eq!(at(&s, 1), r(310, 150, 380, 280));
+        assert!(at(&s, 2).y > 90 && at(&s, 2).y < 290);
+        s.go(true, |_| Some(r(50, 290, 400, 300)));
+        assert_eq!(at(&s, 1), r(310, 150, 380, 280), "let go it flies from where it is");
     }
 
     #[test]
     fn turning_round_in_the_middle_never_jumps() {
         let mut s = scene();
-        s.go(1.0, |_| Some(r(50, 200, 400, 300)));
+        s.go(true, |_| Some(r(50, 200, 400, 300)));
         s.t = 0.4;
-        let (lift, place) = (s.lift(), at(&s, 1));
-        assert!(lift > 0.0 && lift < 1.0);
-        s.go(0.0, |_| Some(r(100, 100, 800, 600)));
-        assert_eq!((s.lift(), at(&s, 1)), (lift, place));
+        let place = at(&s, 1);
+        assert!(place.y > 100 && place.y < 200);
+        s.go(false, |_| Some(r(100, 100, 800, 600)));
+        assert_eq!(at(&s, 1), place);
     }
 
     #[test]
@@ -1020,12 +1086,12 @@ mod tests {
     #[test]
     fn a_slow_frame_skips_and_the_end_stays_where_it_is() {
         let mut s = scene();
-        s.go(1.0, |_| Some(r(50, 200, 400, 300)));
+        s.go(true, |_| Some(r(50, 200, 400, 300)));
         assert!(s.tick(Duration::from_millis(140), false));
         assert_eq!(s.t, 0.5);
         assert!(!s.tick(Duration::from_millis(281), false), "one frame of 141 ms: it is over all the same");
         assert_eq!((s.t, at(&s, 1)), (1.0, r(50, 200, 400, 300)));
-        s.go(0.0, |_| None);
+        s.go(false, |_| None);
         assert!(!s.tick(Duration::ZERO, true), "no animations wanted: at once");
     }
 
@@ -1050,6 +1116,17 @@ mod tests {
         for (dest, source) in all {
             assert!((source.x - 100 - (dest.x - 40) * 4).abs() <= 1 && (source.y - (dest.y - 50) * 4).abs() <= 1);
             assert!((source.w - dest.w * 4).abs() <= 1 && (source.h - dest.h * 4).abs() <= 1, "the same scale everywhere");
+        }
+    }
+
+    /// The window of this test is never shown.
+    #[test]
+    fn a_minimised_window_has_no_frame() {
+        let make = |style| unsafe { CreateWindowExW(WS_EX_NOACTIVATE, w!("STATIC"), w!(""), WS_POPUP | style, 10, 10, 200, 100, None, None, None, None) }.expect("a window");
+        let (small, normal) = (make(WS_MINIMIZE), make(WINDOW_STYLE(0)));
+        assert_eq!((frame(sys::raw(small)), frame(sys::raw(normal)).is_some()), (None, true));
+        for h in [small, normal] {
+            let _ = unsafe { DestroyWindow(h) };
         }
     }
 

@@ -370,6 +370,8 @@ fn run(dir: PathBuf, safe: bool) {
             mission::mission_open,
             mission::mission_state,
             mission::mission_place,
+            mission::mission_drag,
+            mission::mission_move,
             mission::mission_close,
             mission::mission_desk,
             mission::mission_shot,
