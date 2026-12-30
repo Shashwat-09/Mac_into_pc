@@ -9,7 +9,10 @@ use windows::Win32::UI::WindowsAndMessaging::{WA_INACTIVE, WM_ACTIVATE, WM_CLOSE
 
 /// How it ends: gone, to the menu beside it, back to its menu; or a sentence for the bar while it stays.
 #[derive(Clone, Debug, PartialEq)]
-pub enum End { Gone, Turn(i32), Back, Sorry(String) }
+pub enum End { Gone, Turn(i32), Back, Sorry(String),
+    /// Gone, and this opens: a page of Windows, and what to say when it does not.
+    Launch(&'static str, &'static str),
+}
 pub enum Msg {
     /// At once: another one takes its place.
     Go,
@@ -20,12 +23,12 @@ pub enum Msg {
 }
 
 /// Around the sheet, for its shadow: at the sides, above, under. As popup.css.
-const ROOM: (f32, f32, f32) = (30., 6., 44.);
+pub(super) const ROOM: (f32, f32, f32) = (30., 6., 44.);
 /// How far around it the glass looks.
-const LOOK: f64 = 48.;
+pub(super) const LOOK: f64 = 48.;
 /// The most that it grows when a sentence comes.
 const MORE: f32 = 56.;
-const FADE: f64 = 110.;
+pub(super) const FADE: f64 = 110.;
 /// Between two values of the slider that are sent.
 const STEP: f64 = 60.;
 /// Buttons and fields do not take over the letter-spacing of the page.
@@ -33,7 +36,7 @@ const BUTTON: Font = Font::new(13., 500).em(0.);
 const MAIN: Font = Font::new(13., 600).em(0.);
 const TYPED: Font = Font::new(13., 400).em(0.);
 const HEAD: Font = Font::new(13., 700);
-const SMALL: Font = Font::new(11., 400).line(14.);
+pub(super) const SMALL: Font = Font::new(11., 400).line(14.);
 const OOPS: Font = Font::new(12., 400).line(16.);
 const NONE: Font = Font::new(13., 400).em(-0.02).line(16.);
 
@@ -122,18 +125,32 @@ pub fn open<M: Send + 'static>(near: &Sheet<M>, app: AppHandle, l: Laid, end: im
     let s = near.beside(look, move |s: &Sheet<Msg>| { let mut x = Slip::new(l, Some(app), Box::new(end)); x.awake(s); x })?;
     s.place(window.x, window.y, window.w, window.h);
     s.show(true);
-    // The keys: once it is on the screen.
-    let h = s.hwnd() as i64;
+    keys(s.hwnd() as i64);
+    Ok(s)
+}
+/// It gets the keys once it is on the screen.
+pub(super) fn keys(h: i64) {
     crate::background::aside(move || {
         use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::IsWindowVisible};
         for _ in 0..40 { if unsafe { IsWindowVisible(HWND(h as _)) }.as_bool() { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
         if !vt_win::focus_window(h) { crate::state::log("a sheet of the menu bar has no keyboard"); }
     });
-    Ok(s)
 }
 
 /// The colours of the page for this glass (tokens.css, kit.css).
-struct Dress { ink: Colour, quiet: Colour, end: Colour, fill: Colour, hover: Colour, press: Colour, track: Colour, stroke: Colour, rule: Colour, danger: Colour, on_danger: Colour, dark: bool }
+pub(super) struct Dress { pub ink: Colour, pub quiet: Colour, end: Colour, fill: Colour, pub hover: Colour, press: Colour, pub track: Colour, stroke: Colour, pub rule: Colour, danger: Colour, on_danger: Colour, pub dark: bool }
+pub(super) fn dress(pane: &Pane, forced: Option<Forced>) -> Dress {
+    let (dark, k, w) = (pane.dark(), Colour::BLACK, Colour::WHITE);
+    if let Some(f) = forced {
+        return Dress { ink: f.text, quiet: f.text, end: f.text, fill: f.canvas, hover: f.canvas, press: f.canvas, track: f.text.a(0.4), stroke: f.border, rule: f.border, danger: f.text, on_danger: f.canvas, dark };
+    }
+    let ink = pane.ink();
+    if dark { return Dress { ink, quiet: ink.a(0.82), end: ink.a(0.901), fill: w.a(0.11), hover: w.a(0.18), press: w.a(0.27), track: w.a(0.22), stroke: w.a(0.14), rule: ink.a(0.13), danger: Colour::hex(0xff8f8a), on_danger: Colour::hex(0x2a0a09), dark }; }
+    // On white, white wells cannot be seen.
+    let white = pane.glass.is_none() || pane.tint.white;
+    let (fill, hover, press, track) = if white { (k.a(0.05), k.a(0.09), k.a(0.15), k.a(0.11)) } else { (w.a(0.4), w.a(0.62), w.a(0.8), k.a(0.13)) };
+    Dress { ink, quiet: ink.a(0.78), end: ink.a(0.879), fill, hover, press, track, stroke: k.a(0.1), rule: ink.a(0.13), danger: Colour::hex(0xb3261e), on_danger: w, dark }
+}
 impl Slip {
     fn new(l: Laid, app: Option<AppHandle>, end: Box<dyn Fn(End) + Send>) -> Slip {
         let focus = match l.ask.card { c if c.is_field() => Some(Spot::Field), Card::Volume => Some(Spot::Slider), _ => None };
@@ -141,18 +158,7 @@ impl Slip {
         Slip { l, app, end, forced, field: Field::default(), scroll: 0., blink: 0, caret: true, busy: false, oops: None, focus, keys: false, over: None, pressed: None, sent: f64::MIN, unsent: false, fading: None }
     }
     fn card(&self) -> Card { self.l.ask.card }
-    fn dress(&self) -> Dress {
-        let (dark, k, w) = (self.l.pane.dark(), Colour::BLACK, Colour::WHITE);
-        if let Some(f) = self.forced {
-            return Dress { ink: f.text, quiet: f.text, end: f.text, fill: f.canvas, hover: f.canvas, press: f.canvas, track: f.text.a(0.4), stroke: f.border, rule: f.border, danger: f.text, on_danger: f.canvas, dark };
-        }
-        let ink = self.l.pane.ink();
-        if dark { return Dress { ink, quiet: ink.a(0.82), end: ink.a(0.901), fill: w.a(0.11), hover: w.a(0.18), press: w.a(0.27), track: w.a(0.22), stroke: w.a(0.14), rule: ink.a(0.13), danger: Colour::hex(0xff8f8a), on_danger: Colour::hex(0x2a0a09), dark }; }
-        // On white, white wells cannot be seen.
-        let white = self.l.pane.glass.is_none() || self.l.pane.tint.white;
-        let (fill, hover, press, track) = if white { (k.a(0.05), k.a(0.09), k.a(0.15), k.a(0.11)) } else { (w.a(0.4), w.a(0.62), w.a(0.8), k.a(0.13)) };
-        Dress { ink, quiet: ink.a(0.78), end: ink.a(0.879), fill, hover, press, track, stroke: k.a(0.1), rule: ink.a(0.13), danger: Colour::hex(0xb3261e), on_danger: w, dark }
-    }
+    fn dress(&self) -> Dress { dress(&self.l.pane, self.forced) }
 
     // ---------- where things are: css px from the corner of the sheet ----------
     fn place(&self, s: Spot) -> R {

@@ -263,6 +263,8 @@ fn run(dir: PathBuf, safe: bool) {
             commands::set_settings,
             commands::status,
             commands::set_control,
+            commands::wifi_networks,
+            commands::wifi_join,
             commands::windows,
             commands::front,
             commands::window_action,

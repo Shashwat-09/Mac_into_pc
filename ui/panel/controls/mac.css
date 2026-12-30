@@ -105,6 +105,12 @@ button.face.card { display: flex; flex-direction: column; align-items: flex-star
 button.more-row:hover { background: rgb(255 255 255 / .12) !important; }
 .more-row .round.s .ic { font-size: 15px; }
 .more .out[aria-checked="true"] > .cut { font-weight: 600; }
+/* the networks in reach: eight others are seen, the rest comes with the wheel */
+.nets .some:last-child { max-height: 288px; overflow-y: auto; scrollbar-width: thin; }
+.net-row > .ic { flex: none; font-size: 11px; opacity: .82; }
+.net-row > .end { flex: none; font-size: 11px; }
+.fan { display: grid; place-items: center; } .fan > .ic { grid-area: 1 / 1; } .fan > .ic + .ic { opacity: 1; } .fan > .ic:not(:last-child) { opacity: .3; }
+.net-row[aria-disabled="true"] { cursor: default; }
 
 /* ---------- while it is edited ---------- */
 .bank.editing .spot { cursor: grab; touch-action: none; }

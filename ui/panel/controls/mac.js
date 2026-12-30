@@ -63,7 +63,7 @@ export default function mac(ctx, d) {
     if (what === "sound") return ctx.go("sound");
     from = document.activeElement; inside = what;
     if (!sheets.has(what)) sheets.set(what, details[what](pieces, back));
-    node.replaceChildren(sheets.get(what)); ctx.draw();
+    node.replaceChildren(sheets.get(what)); sheets.get(what).opened?.(); ctx.draw();
     node.querySelector("button")?.focus({ focusVisible: false });
   }
   function back() {
