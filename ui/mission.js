@@ -260,7 +260,8 @@ function letGo() {
 }
 field.addEventListener("pointerdown", (e) => {
   const card = e.target.closest(".win"), s = card && at.get(+card.dataset.hwnd);
-  if (s && !e.button) press = { hwnd: s.hwnd, card, x: e.clientX, y: e.clientY, fx: (e.clientX - s.x) / s.w, fy: (e.clientY - s.y) / s.h, w: s.w, h: s.h, id: e.pointerId };
+  // Windows lets us move our own windows only. One that could but fly back stays where it is.
+  if (s && !e.button && now.windows.find((w) => w.hwnd === s.hwnd)?.ours) press = { hwnd: s.hwnd, card, x: e.clientX, y: e.clientY, fx: (e.clientX - s.x) / s.w, fy: (e.clientY - s.y) / s.h, w: s.w, h: s.h, id: e.pointerId };
 });
 /** The window follows the pointer; near the strip it gets as small as it is on the desktops there. */
 function carry(e) {

@@ -1,5 +1,5 @@
 // Sample windows for the browser: plain sheets stand in for the live pictures, and travel as the real ones do.
-// ?n=5 how many, ?refuse no window may go to another desktop, ?max the first one is maximized, ?mac the two of a real Mac, ?desks=3,
+// ?n=5 how many, ?refuse no window may go to another desktop, ?others all belong to other programs, ?max the first one is maximized, ?mac the two of a real Mac, ?desks=3,
 // ?dock our dock over it, as in the app, ?wall=<colour> a plain wallpaper.
 import { samples, emitMock } from "../bridge.js";
 
@@ -11,7 +11,7 @@ const W = innerWidth, H = innerHeight, top = 34, foot = 80; // foot: as shelf() 
 const some = (count, from) => Array.from({ length: count }, (_, i) => {
   const [title, app_name] = names[i % names.length], max = i === 0 && P.has("max");
   const w = max ? W : W * (.32 + random() * .34), h = max ? H - top - foot : H * (.34 + random() * .34);
-  return { hwnd: from + i, title, app_name, target: `C:\\Apps\\${app_name}.exe`, x: max ? 0 : random() * (W - w), y: max ? top : top + random() * (H - top - foot - h), w, h };
+  return { hwnd: from + i, ours: !P.has("others"), title, app_name, target: `C:\\Apps\\${app_name}.exe`, x: max ? 0 : random() * (W - w), y: max ? top : top + random() * (H - top - foot - h), w, h };
 });
 let windows = some(n, 100);
 if (mac) [{ x: 260, y: 36, w: 1082, h: 716 }, { x: 24, y: 60, w: 740, h: 690 }].forEach((at, i) => Object.assign(windows[i], at));

@@ -53,7 +53,7 @@ const SAFE: &str = "This does nothing in a safe run.";
 // ---------- what comes next, without Windows ----------
 /// Css px of the screen. Minimised windows are not among them: they are in the Dock.
 #[derive(Debug, Clone, Serialize, PartialEq)]
-struct Win { hwnd: i64, title: String, app_name: String, target: String, x: f64, y: f64, w: f64, h: f64 }
+struct Win { hwnd: i64, title: String, app_name: String, target: String, ours: bool, x: f64, y: f64, w: f64, h: f64 }
 
 /// Css px of the screen. `hwnd` 0: the small picture of the desktop.
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
@@ -577,7 +577,7 @@ fn own(label: &str) -> Option<(&'static str, bool)> {
 fn gather(app: &AppHandle) -> Vec<Win> {
     let (m, k) = *lock(&app.state::<AppState>().monitor);
     let mut found: Vec<Win> = vt_win::list_windows().into_iter()
-        .map(|w| Win { hwnd: w.hwnd, title: w.title, app_name: w.app_name, target: w.target, x: 0.0, y: 0.0, w: 0.0, h: 0.0 })
+        .map(|w| Win { hwnd: w.hwnd, title: w.title, app_name: w.app_name, target: w.target, ours: false, x: 0.0, y: 0.0, w: 0.0, h: 0.0 })
         .collect();
     for (label, w) in app.webview_windows() {
         let Some((name, finder)) = own(&label) else { continue };
@@ -585,12 +585,16 @@ fn gather(app: &AppHandle) -> Vec<Win> {
         // The Finder and the settings are in the list of Windows already.
         if found.iter().any(|f| f.hwnd == h.0 as i64) { continue; }
         let target = if finder { "C:\\Windows\\explorer.exe".into() } else { std::env::current_exe().unwrap_or_default().to_string_lossy().into_owned() };
-        found.push(Win { hwnd: h.0 as i64, title: w.title().unwrap_or_default(), app_name: name.into(), target, x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
+        found.push(Win { hwnd: h.0 as i64, title: w.title().unwrap_or_default(), app_name: name.into(), target, ours: true, x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
     }
     found.retain_mut(|w| {
         // A minimised one has no frame: it is in the Dock.
         let Some(r) = thumbs::frame(w.hwnd).filter(|_| thumbs::on_primary(w.hwnd)) else { return false };
         (w.x, w.y, w.w, w.h) = ((r.x - m.x) as f64 / k, (r.y - m.y) as f64 / k, r.w as f64 / k, r.h as f64 / k);
+        // Only these can be carried to another desktop.
+        let mut pid = 0;
+        unsafe { windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(windows::Win32::Foundation::HWND(w.hwnd as _), Some(&mut pid)) };
+        w.ours = pid == std::process::id();
         true
     });
     let order = z_order(found.iter().map(|w| w.hwnd).collect());
@@ -687,7 +691,7 @@ mod tests {
     use super::*;
 
     fn win(hwnd: i64) -> Win {
-        Win { hwnd, title: format!("Window {hwnd}"), app_name: "App".into(), target: "a.exe".into(), x: 0.0, y: 0.0, w: 100.0, h: 80.0 }
+        Win { hwnd, title: format!("Window {hwnd}"), app_name: "App".into(), target: "a.exe".into(), ours: false, x: 0.0, y: 0.0, w: 100.0, h: 80.0 }
     }
     fn slot(hwnd: i64) -> Slot { Slot { hwnd, x: 10.0, y: 20.0, w: 30.0, h: 40.0 } }
     fn asked() -> (Machine, Instant) {
