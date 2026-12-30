@@ -81,7 +81,7 @@ On the welcome sheet some of these share a switch: Mac windows stands for the co
 
 ## Mac icons
 
-Mac_into_pc brings no Mac icons. It looks for an icon pack in your Downloads, Documents and Pictures: a folder with a folder `icons` in it that has a picture for the Finder. "Automatic" takes the pack with the most pictures. To take another one or none, go to Settings, Appearance, Icon pack. Next to it, Icons of single apps gives one app a picture of your own.
+Mac_into_pc brings no Mac icons. It looks for an icon pack in your Downloads, Documents and Pictures: a folder with a folder `icons` in it that has a picture for the Finder. "Automatic" takes the pack with the most pictures. To take another one or none, go to Settings, Appearance, Icon pack. Next to it, Icons of single apps gives one app a picture of your own. An app without a picture in the pack keeps its own icon, on a tile of the Mac's shape; a tile of one plain colour gets the Mac's soft light from above. WhatsApp keeps its own sign too when the pack only has the picture of a phone for it.
 
 ## Start and stop
 

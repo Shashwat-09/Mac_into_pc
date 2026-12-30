@@ -19,7 +19,7 @@ mod files;
 
 type Bytes = Arc<Vec<u8>>;
 /// Goes up when icons are drawn in another way, so that old files are not used again.
-const VERSION: u32 = 6;
+const VERSION: u32 = 7;
 /// Every icon is made at this size.
 const N: usize = 256;
 /// The tile in that field: 103 of 128, as on a Mac.
@@ -264,7 +264,9 @@ impl Art {
 
     /// The first of `names` that the pack has, in the wanted style if it can be.
     fn pick(&self, names: &[String], style: IconStyle) -> Option<Hit> {
-        let first = names.iter().find_map(|n| Some((n, self.base(n)?)));
+        // Packs like to give WhatsApp the picture of the phone. Then its own icon is better.
+        let right = |n: &str, p: &Path| n != "whatsapp" || read_art(p).is_none_or(|i| has_ring(&i));
+        let first = names.iter().find_map(|n| Some((n, self.base(n).filter(|p| right(n, p))?)));
         let sets: &[&Shelf] = match style {
             IconStyle::Default => &[],
             IconStyle::Dark => &[&self.root_dark, &self.dark],
@@ -987,6 +989,29 @@ fn share(img: &RgbaImage, b: Area) -> f32 {
     if even && all > 0.86 { FULL } else if even && all > 0.70 { ROUND } else { ON_TILE }
 }
 
+/// Whether a sign stands in a white ring, as that of WhatsApp does.
+fn has_ring(img: &RgbaImage) -> bool {
+    let Some((x, y, w, h)) = any_box(img) else { return false };
+    let white = |from: u32, to: u32| (from..to).any(|k| img.get_pixel(x + w * k / 100, y + h / 2).0.iter().all(|v| *v > 200));
+    white(8, 30) && white(70, 92)
+}
+
+/// A tile of one flat colour gets the light from above that a Mac gives such icons. What stands on it stays as it is.
+fn lit_from_above(face: &mut Canvas) {
+    let at = |x: f32, y: f32| { let to = |v: f32| ((N as f32 - TILE) / 2.0 + v * TILE) as usize; rgb(face[to(y) * N + to(x)]) };
+    let ground = at(0.5, 0.05);
+    let far = |c: [f32; 3]| (0..3).map(|i| (c[i] - ground[i]).abs()).fold(0.0, f32::max);
+    let flat = [(0.05, 0.5), (0.95, 0.5), (0.5, 0.95), (0.15, 0.15), (0.85, 0.15), (0.85, 0.85)].iter().all(|(x, y)| far(at(*x, *y)) < 0.025);
+    if !flat || vivid(ground) < 0.3 { return; }
+    let (top, foot) = (mix(ground.map(|v| (v * 1.08).min(1.0)), [1.0; 3], 0.12), ground.map(|v| v * 0.86));
+    for (i, p) in face.iter_mut().enumerate() {
+        let (c, y) = (rgb(*p), down(i));
+        let new = if y < 0.5 { mix(top, ground, y * 2.0) } else { mix(ground, foot, y * 2.0 - 1.0) };
+        let share = (1.0 - far(c) / 0.6).max(0.0);
+        *p = ink(std::array::from_fn(|n| (c[n] + (new[n] - ground[n]) * share).clamp(0.0, 1.0)), p[3]);
+    }
+}
+
 /// The tile we make from an icon. None: there is nothing on it.
 fn own_tile(img: &RgbaImage, style: IconStyle, accent: [f32; 3]) -> Option<Canvas> {
     let mut b = any_box(img)?;
@@ -999,6 +1024,7 @@ fn own_tile(img: &RgbaImage, style: IconStyle, accent: [f32; 3]) -> Option<Canva
         // A little larger than the tile, so that an old soft edge falls outside.
         let mut face = placed(img, (x + w * 0.012, y + h * 0.012, w * 0.976, h * 0.976), TILE, TILE);
         fill_edges(&mut face);
+        if style == IconStyle::Default { lit_from_above(&mut face); }
         return Some(match style {
             IconStyle::Default => cut(&edged(&face), false),
             IconStyle::Dark => darkened(&face).unwrap_or_else(|| cut(&edged(&face), false)),
@@ -1716,6 +1742,40 @@ mod tests {
     }
 
     #[test]
+    fn whatsapp_gets_no_picture_of_a_phone() {
+        let sign = |ring: bool| RgbaImage::from_fn(256, 256, |x, y| {
+            let far = (x as f32 - 127.5).hypot(y as f32 - 127.5);
+            Rgba(if ring && (70.0..86.0).contains(&far) || far < 30.0 { [255; 4] } else { [37, 211, 102, 255] })
+        });
+        for (ring, want) in [(true, Some("whatsapp")), (false, None)] {
+            let t = temp(if ring { "ring" } else { "phone" });
+            let p = pack(&t);
+            sign(ring).save(p.join("icons/WhatsApp.png")).unwrap();
+            let a = Art::open(&p).unwrap();
+            for style in [Normal, Dark] {
+                let hit = a.of_app(&Who::new("shell:AppsFolder\\5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App", None, Some("WhatsApp".into())), style);
+                assert_eq!(hit.map(|h| h.name).as_deref(), want, "{ring} {style:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_flat_colour_gets_light_from_above_and_its_sign_stays_white() {
+        let img = RgbaImage::from_fn(256, 256, |x, y| Rgba(if (x as f32 - 127.5).hypot(y as f32 - 127.5) < 60.0 { [255; 4] } else { [37, 211, 102, 255] }));
+        let face = finished(&own_tile(&img, Normal, [0.0; 3]).unwrap());
+        let green = |y: u32| face.get_pixel(128, y).0[1];
+        assert!(green(40) > green(66) && green(66) > 205 && green(200) < 200 && green(222) < green(200), "{} {} {} {}", green(40), green(66), green(200), green(222));
+        assert_eq!(face.get_pixel(128, 128).0, [255; 4]);
+        // Grey, white and pictures stay as they are.
+        for plain in [[90, 90, 96, 255], [250, 250, 250, 255]] {
+            let mut c = placed(&RgbaImage::from_pixel(256, 256, Rgba(plain)), (0.0, 0.0, 256.0, 256.0), TILE, TILE);
+            let before = c.clone();
+            lit_from_above(&mut c);
+            assert!(c == before);
+        }
+    }
+
+    #[test]
     fn a_tile_never_gets_a_second_tile() {
         let round = RgbaImage::from_fn(256, 256, |x, y| {
             let far = |v: u32| (v as f32 - 127.5).abs() - 68.0;
@@ -1724,7 +1784,9 @@ mod tests {
         });
         assert!(is_tile(&round, solid_box(&round, 128).unwrap()));
         let made = finished(&own_tile(&round, Normal, [0.0; 3]).unwrap());
-        for (x, y) in [(128, 34), (34, 128), (128, 220), (46, 46)] { assert_eq!(made.get_pixel(x, y).0[..2], [220, 40], "{x} {y}"); }
+        // Its own colour everywhere, only lighter above and darker below; no white of a tile of ours.
+        assert_eq!(made.get_pixel(34, 128).0[..2], [220, 40]);
+        for (x, y) in [(128, 34), (128, 220), (46, 46)] { let p = made.get_pixel(x, y).0; assert!(p[0] > 180 && p[1] < 75, "{x} {y} {p:?}"); }
         let ball = circle([220, 40, 90, 255], 120.0);
         assert!(!is_tile(&ball, solid_box(&ball, 128).unwrap()));
         let made = finished(&own_tile(&ball, Normal, [0.0; 3]).unwrap());
