@@ -202,12 +202,12 @@ impl Air {
                     Bit::Net(i) => if let Some(n) = self.around().nets.get(*i) { self.row(c, n, r, &font, &d); },
                 }
             }
+            c.restore();
             if p.tall > p.list.h + 0.5 {
                 // As in a menu that is higher than the screen.
                 let long = (p.list.h * p.list.h / p.tall).max(24.);
-                c.fill(R::new(WIDE - 8., p.list.y + 2. + (p.list.h - long) * self.scroll / (p.tall - p.list.h), 5., long - 4.), 2.5, d.ink.a(0.34));
+                c.fill(R::new(WIDE - 7., p.list.y + 2. + (p.list.h - long) * self.scroll / (p.tall - p.list.h), 5., long - 4.), 2.5, d.ink.a(0.34));
             }
-            c.restore();
             rule(c, p.list.bottom());
         }
         self.words(c, "Wi-Fi Settings\u{2026}", Spot::More, p.more, &font, &d);
