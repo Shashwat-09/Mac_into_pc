@@ -139,6 +139,13 @@ pub async fn set_control(app: AppHandle, window: WebviewWindow, name: String, va
     run(move || set(&app, &from, &name, what)).await
 }
 
+/// The networks in reach, for Control Center. scan: Windows looks anew, and what it finds is in the answers some seconds later.
+#[tauri::command]
+pub async fn wifi_networks(scan: bool) -> Result<vt_system::network::Around, String> { run(move || Ok(vt_system::network::around(scan))).await }
+/// Only a network that Windows has a profile of. Whether it worked is seen in the list.
+#[tauri::command]
+pub async fn wifi_join(name: String) -> Result<(), String> { run(move || vt_system::network::join(&name)).await }
+
 /// For what is drawn without a page. Power stays with the control panel, which asks first. From a worker thread.
 #[allow(dead_code)] // until the native parts use it
 pub fn set_from(app: &AppHandle, from: &str, name: &str, value: &Value) -> Result<(), String> {

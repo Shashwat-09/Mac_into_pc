@@ -27,6 +27,8 @@ mod orders;
 mod slip;
 #[path = "bar/tone.rs"]
 mod tone;
+#[path = "bar/wifi.rs"]
+mod wifi;
 #[path = "bar/words.rs"]
 mod words;
 
@@ -63,13 +65,13 @@ pub enum Told {
     /// A sheet of ours has gone, or the arrows lead to the menu beside it.
     /// Do Not Disturb is on, or not any more.
     Quiet(bool),
-    Slip(u32, slip::End), Laid(Box<slip::Laid>),
+    Slip(u32, slip::End), Laid(Box<slip::Laid>), Air(Box<wifi::Laid>),
 }
 /// All that a menu needs. `turn`: of this opening.
 pub struct Ready { turn: u32, view: View, items: Vec<Item>, table: Table, style: Style, behind: Option<Arc<Behind>> }
 
 /// What hangs under the bar.
-enum Hung { Menu(Menu, Table), Slip(Sheet<slip::Msg>) }
+enum Hung { Menu(Menu, Table), Slip(Sheet<slip::Msg>), Air(Sheet<wifi::Msg>) }
 struct Open { turn: u32, view: View, what: Hung }
 
 struct Bar {
@@ -170,7 +172,7 @@ pub fn task_manager(app: &AppHandle) -> Result<(), String> {
 pub static TASKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 /// The pages that it would have shown.
 #[cfg(test)]
-static PAGES: std::sync::Mutex<Vec<&str>> = std::sync::Mutex::new(vec![]);
+pub static PAGES: std::sync::Mutex<Vec<&str>> = std::sync::Mutex::new(vec![]);
 
 // ---------- slow work, each on a thread of its own ----------
 fn work(f: impl FnOnce() + Send + 'static) { crate::background::aside(f); }
@@ -302,11 +304,11 @@ impl Bar {
     // ---------- menus ----------
     fn view_of(p: Part) -> Option<View> {
         Some(match p {
-            Part::Logo => View::Logo, Part::App => View::App, Part::Menu(v) => v, Part::More => View::Tray, Part::Media | Part::Numbers | Part::Moon | Part::Battery | Part::Wifi | Part::Control => View::Control,
+            Part::Logo => View::Logo, Part::App => View::App, Part::Menu(v) => v, Part::More => View::Tray, Part::Media | Part::Numbers | Part::Moon | Part::Battery | Part::Control => View::Control, Part::Wifi => View::Wifi,
             Part::Weather => View::Weather, Part::Clock => View::Notes, Part::Note | Part::Search | Part::Tray(_) => return None,
         })
     }
-    fn part_of(v: View) -> Part { match v { View::Logo => Part::Logo, View::App => Part::App, View::Tray => Part::More, View::Control => Part::Control, View::Weather => Part::Weather, View::Notes => Part::Clock, v => Part::Menu(v) } }
+    fn part_of(v: View) -> Part { match v { View::Logo => Part::Logo, View::App => Part::App, View::Tray => Part::More, View::Wifi => Part::Wifi, View::Control => Part::Control, View::Weather => Part::Weather, View::Notes => Part::Clock, v => Part::Menu(v) } }
     /// The title with the light behind it. Several buttons open the Control Center: the one that was pressed, or its own when it came from elsewhere.
     fn light(&mut self) {
         let now = self.coming.map(|c| c.1).or(self.open.as_ref().map(|o| o.view)).map(Self::part_of).or_else(|| {
@@ -331,6 +333,14 @@ impl Bar {
         let tray = if view == View::Tray { self.d.tray.iter().map(|t| (t.clone(), self.picture(t))).collect() } else { vec![] };
         // The one that has just gone may still be fading: it must not be seen in the glass.
         let old = self.gone.take().filter(|g| now() - g.1 < 300.).and_then(|g| g.2);
+        if view == View::Wifi {
+            let corner = self.corner(view, wifi::WIDE);
+            return work(move || {
+                if let Some(m) = old { m.close(); backdrop::settle(); }
+                shut_pages(&app);
+                me.send(Told::Air(Box::new(wifi::lay(&app, turn, corner))));
+            });
+        }
         work(move || {
             if let Some(m) = old { m.close(); backdrop::settle(); }
             me.send(Told::Ready(Box::new(Ready::make(&app, turn, view, (r.x, r.w), behind, &tray))));
@@ -341,7 +351,7 @@ impl Bar {
     /// Under its title. On the left a menu begins 1 before the capsule of the title, on the right the right edges line up.
     fn corner(&self, view: View, wide: f32) -> (i32, i32) {
         let r = self.d.plan.of(Self::part_of(view)).unwrap_or_default();
-        let x = if view == View::Tray { (r.right() - wide).round() } else { (r.x - 4.).round() }.max(0.);
+        let x = if matches!(view, View::Tray | View::Wifi) { (r.right() - wide).round() } else { (r.x - 4.).round() }.max(0.);
         let st = self.app.state::<AppState>();
         let room = windows_ui::work_area(&st);
         (self.area.x + px(x as f64, self.scale), (self.area.y + px(BAR as f64 + 2., self.scale)).max(room.y + px(2., self.scale)))
@@ -362,7 +372,7 @@ impl Bar {
     }
     /// What hangs there goes at once.
     fn close(&mut self) {
-        match self.open.take() { Some(Open { what: Hung::Menu(m, _), .. }) => m.close(), Some(Open { what: Hung::Slip(s), .. }) => s.send(slip::Msg::Go), None => {} }
+        match self.open.take() { Some(Open { what: Hung::Menu(m, _), .. }) => m.close(), Some(Open { what: Hung::Slip(s), .. }) => s.send(slip::Msg::Go), Some(Open { what: Hung::Air(s), .. }) => s.send(wifi::Msg::Go), None => {} }
     }
     /// Nothing hangs there any more, and nothing is on its way.
     fn shut(&mut self) {
@@ -442,6 +452,17 @@ impl Bar {
             Ok(s) => self.open = Some(Open { turn, view, what: Hung::Slip(s) }),
             Err(e) => log(&e),
         }
+        self.light();
+    }
+
+    /// The networks in reach.
+    fn air(&mut self, l: wifi::Laid) {
+        let Some((turn, view)) = self.coming.filter(|c| c.0 == l.turn) else { return };
+        self.coming = None;
+        let me = self.me.clone();
+        let made = wifi::open(&self.me, self.app.clone(), l, move |e| me.send(Told::Slip(turn, e)));
+        self.close();
+        match made { Ok(s) => self.open = Some(Open { turn, view, what: Hung::Air(s) }), Err(e) => log(&e) }
         self.light();
     }
 
@@ -603,6 +624,7 @@ impl Face for Bar {
             Told::Fresh(turn) => if self.open.as_ref().is_some_and(|o| o.turn == turn) { self.again(&[View::Logo]); },
             Told::Done(turn, id) => self.done(turn, id),
             Told::Laid(l) => self.laid(*l),
+            Told::Air(l) => self.air(*l),
             Told::Slip(_, slip::End::Sorry(e)) => self.say(e, About::Menu),
             Told::Slip(turn, end) => {
                 let coming = self.coming.take_if(|c| c.0 == turn).map(|c| c.1);
@@ -611,6 +633,13 @@ impl Face for Bar {
                     slip::End::Gone | slip::End::Sorry(_) => { self.gone = Some((view, now(), None)); if self.coming.is_none() { self.shut(); } }
                     slip::End::Turn(step) => self.neighbour(view, step),
                     slip::End::Back => self.show(view),
+                    slip::End::Launch(target, sorry) => {
+                        self.shut();
+                        #[cfg(test)]
+                        if true { let _ = sorry; return lock(&PAGES).push(target); } // nothing of Windows opens in a test
+                        let app = self.app.clone();
+                        self.start(About::Menu, move || orders::run(&app, &Act::Launch(target.into(), None), sorry));
+                    }
                 }
             }
         }

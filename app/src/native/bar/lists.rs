@@ -5,12 +5,12 @@ use vt_win::WindowInfo;
 /// What opens under the bar: the menus, and the pages at the right.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[allow(clippy::enum_variant_names)] // one of the menus is called View
-pub enum View { Logo, App, File, Edit, View, Go, Window, Help, Tray, Control, Weather, Notes }
+pub enum View { Logo, App, File, Edit, View, Go, Window, Help, Tray, Wifi, Control, Weather, Notes }
 impl View {
     /// As in `open_panel` and `panel-view`.
     pub fn name(self) -> &'static str {
         match self {
-            View::Logo => "logo", View::App => "app", View::File => "file", View::Edit => "edit", View::View => "view", View::Go => "go", View::Window => "window", View::Help => "help", View::Tray => "tray",
+            View::Logo => "logo", View::App => "app", View::File => "file", View::Edit => "edit", View::View => "view", View::Go => "go", View::Window => "window", View::Help => "help", View::Tray => "tray", View::Wifi => "wifi",
             View::Control => "control", View::Weather => "weather", View::Notes => "notes",
         }
     }

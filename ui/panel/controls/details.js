@@ -1,7 +1,6 @@
 // What opens in place of the pieces: a glass sheet with a head, a switch and rows, one for Wi-Fi, one for Bluetooth, one for the display.
 // Sound has more to do and is a view of its own (../sound.js) in the same clothes.
-import { does, el, ic, KEEP, quiet, setText } from "../parts.js";
-import { glyph } from "../../icons.js";
+import { does, el, ic, invoke, KEEP, quiet } from "../parts.js";
 import { sign as signOf } from "./pieces.js";
 
 export const page = (what) => does("Windows settings could not open.", "launch", { target: "ms-settings:" + what });
@@ -18,18 +17,56 @@ const sheet = (title, ...kids) => el("section", { class: "cell more", role: "dia
 const toggle = (d, name, label) => d.flip(name, el("button", { class: "switch", "aria-label": label }));
 
 export const details = {
+  // The same list and the same words as the sheet under the sign in the menu bar (app/src/native/bar/wifi.rs).
   wifi(d, back) {
-    const name = el("span", { class: "cut" }), sign = ic("wifi"), now = el("div", { class: "row more-row still" }, el("span", { class: "round s on" }, sign), name);
-    const known = el("div", { hidden: true }, caption("Connected"), now), off = el("p", { class: "none" });
-    d.watch(({ wifi: w }, on) => {
-      const net = on("wifi") && w.ssid;
-      known.hidden = !net; off.hidden = !!net;
-      setText(name, w?.ssid ?? ""); setText(sign, glyph(w?.signal == null || w.signal > 66 ? "wifi" : w.signal > 33 ? "wifi2" : "wifi1"));
-      setText(off, !w?.available ? "This PC has no Wi-Fi." : on("wifi") ? "Not connected to a network." : "Wi-Fi is off.");
-      now.title = [w?.ssid, w?.signal != null && `Signal ${w.signal}%`].filter(Boolean).join("\n"); // the whole name: a long one is cut
-    });
-    return sheet("Wi-Fi", head("Wi-Fi", back, toggle(d, "wifi", "Wi-Fi")), known, off, rule(),
-      plain("Other Networks\u2026", does("The list of networks could not open.", "launch", { target: "ms-availablenetworks:" })), plain("Wi-Fi Settings\u2026", page("network-wifi")));
+    const list = el("div", { class: "nets" }), end = rule(), windows = does("The list of networks could not open.", "launch", { target: "ms-availablenetworks:" });
+    let seen = null, was = "", on = null, from = 0, timer = 0, asking = false, way = null; // way: the network that was clicked, until when, and whether that failed
+    const others = () => seen.nets.filter((n) => !n.known && !n.connected), known = () => seen.nets.filter((n) => n.known || n.connected);
+    const says = (n) => way?.name === n.name ? way.failed ? "Couldn\u2019t Connect" : "Connecting\u2026" : "";
+    function row(n) {
+      const word = says(n), said = [n.name, word, n.connected && "connected", n.secure && "secured", `${n.bars} of 4 bars`].filter(Boolean).join(", ");
+      return el("button", { class: "row more-row net-row", "data-net": n.name, "aria-label": said, title: n.name, "aria-disabled": n.connected && "true", onclick: (e) => n.connected ? null : n.known ? join(n) : windows(e) },
+        el("span", { class: "round s fan" + (n.connected ? " on" : "") }, ...(n.bars < 4 ? [ic("wifi")] : []), ic(["wifi1", "wifi2", "wifi3", "wifi"][n.bars - 1])), el("span", { class: "cut" }, n.name), ...(word ? [el("span", { class: "end" }, word)] : n.secure ? [ic("lock")] : []));
+    }
+    function paint() {
+      const grey = (text) => [el("p", { class: "none" }, text)], group = (name, nets) => nets.length ? [caption(name), el("div", { class: "some", role: "group", "aria-label": name }, ...nets.map(row))] : [];
+      const looking = !seen || performance.now() - from < 4500, now = JSON.stringify([seen, on, looking, way]);
+      if (now === was) return;
+      was = now;
+      const had = list.contains(document.activeElement) ? document.activeElement.dataset.net : null, at = list.querySelector(".some:last-child")?.scrollTop ?? 0;
+      list.replaceChildren(...(seen?.state === "none" ? grey("No Wi-Fi Hardware") : !on ? [] : seen?.state === "refused" ? [...grey("Windows shows networks only when Location is on."), plain("Location Settings\u2026", page("privacy-location"))]
+        : !seen?.nets.length ? grey(looking ? "Looking for Networks\u2026" : "No Networks Found") : [...group(known().length === 1 ? "Known Network" : "Known Networks", known()), ...group("Other Networks", others())]));
+      end.hidden = !list.firstChild;
+      const some = list.querySelector(".some:last-child"); if (some) some.scrollTop = at;
+      if (had != null) [...list.querySelectorAll("[data-net]")].find((n) => n.dataset.net === had)?.focus({ preventScroll: true });
+    }
+    /** Reads the list, and again after about 1, 2.5 and 4.5 s, then every 10 s: only as long as the sheet is seen. */
+    async function read(scan = false) {
+      clearTimeout(timer);
+      if (asking || !list.isConnected || document.hidden) return;
+      asking = true;
+      if (scan) from = performance.now();
+      const all = await quiet("wifi_networks", { scan });
+      asking = false;
+      if (all !== KEEP && all) seen = all;
+      if (way && seen?.nets.some((n) => n.connected && n.name === way.name) && !seen.busy) way = null;
+      if (way && !way.failed && performance.now() > way.until) way = { name: way.name, failed: true };
+      paint();
+      if (!list.isConnected) return;
+      const past = performance.now() - from, next = [1000, 2500, 4500].find((t) => t > past);
+      timer = setTimeout(read, way && !way.failed ? 1000 : next ? next - past : 10000);
+    }
+    async function join(n) {
+      if (says(n) && !way.failed) return;
+      way = { name: n.name, until: performance.now() + 15000 }; paint();
+      const mine = way;
+      try { await invoke("wifi_join", { name: n.name }); } catch { if (way === mine) way = { name: n.name, failed: true }; }
+      paint(); read();
+    }
+    d.watch((s, is) => { const now = is("wifi"); if (now === on) return; const first = on === null; on = now; way = null; paint(); if (!first) read(on); });
+    const node = sheet("Wi-Fi", head("Wi-Fi", back, toggle(d, "wifi", "Wi-Fi")), list, end, plain("Wi-Fi Settings\u2026", page("network-wifi")));
+    node.opened = () => { way = null; read(true); };
+    return node;
   },
   bluetooth(d, back) {
     const list = el("div", {}), box = el("div", { hidden: true }, caption("Devices"), list);
