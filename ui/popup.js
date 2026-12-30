@@ -14,10 +14,11 @@ const PLATE = 32;
  *  clear: () => true while the glass of loose pieces is to be as clear as that of the Control Center. White signs need 3:1 there and the
  *  words bring a soft shade of their own (--pale, panel/controls/mac.css); it needs a tone with "!".
  *  cap: the most light the clear glass lets through (glass.js); with it words need no shade. soft, fit: blur and measured numbers of that glass.
+ *  lightest: which of a piece's places, 0 to 1 from dark to light, its shade behind the words is made for.
  *  tone: what "auto" means for this sheet: "auto" (by what lies behind), "light" or "dark". With a "!" at its end it also wins over
  *  the theme: the Control Center of the Mac has white text in both themes.
  *  hang: () => true for a sheet that hangs at the right, under its sign in the menu bar or at the edge of the screen. */
-export function popup(sheet, { width, dressed, radius, cover, height = () => 0, outside = () => false, clear = () => false, cap = 0, soft, fit: numbers, hang = () => false, tone = () => "auto" }) {
+export function popup(sheet, { width, dressed, radius, cover, height = () => 0, outside = () => false, clear = () => false, cap = 0, soft, fit: numbers, lightest = .85, hang = () => false, tone = () => "auto" }) {
   const pane = glass(sheet, { toned: relight, radius, cover });
   let open = false, turn = 0, look = null, closed = -Infinity, lies = null, seen = null, first = null;
   const bare = []; // { glass, laid }
@@ -45,7 +46,7 @@ export function popup(sheet, { width, dressed, radius, cover, height = () => 0, 
       for (let y = Math.max(0, Math.round((b.top - s.top) * k)); y < Math.min(h, (b.bottom - s.top) * k); y++)
         for (let x = Math.max(0, Math.round((b.left - s.left) * k)); x < Math.min(w, (b.right - s.left) * k); x++) { const i = (y * w + x) * 4; if (d[i + 3] > 250) all.push(lum([d[i], d[i + 1], d[i + 2]])); }
       if (!all.length) continue;
-      const light = all.sort((a, b) => a - b)[Math.floor(all.length * .85)];
+      const light = all.sort((a, b) => a - b)[Math.floor(all.length * lightest)];
       c.style.setProperty("--pale", Math.max(0, Math.min(1, (4.7 - 1.05 / (light + .05)) / 1.6)).toFixed(2));
     }
   }

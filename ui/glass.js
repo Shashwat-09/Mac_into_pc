@@ -61,7 +61,7 @@ void main(){
   float best=1e6;for(int i=0;i<32;i++){if(i>=n)break;float e=at_(p,cell[i],round_[i]);if(e<best){best=e;B=cell[i];R=round_[i];}}
   float d=-best;if(d<-1.){gl_FragColor=vec4(0.);return;}
   vec2 e=vec2(.6,0.);vec2 o=normalize(vec2(box(p+e.xy)-box(p-e.xy),box(p+e.yx)-box(p-e.yx))+1e-5);
-  float deep=min(20.,min(B.z,B.w)*.32),rim=clamp(1.-d/deep,0.,1.),bend=rim*rim*rim;
+  float deep=min(fit2.z>0.?7.:20.,min(B.z,B.w)*.32),rim=clamp(1.-d/deep,0.,1.),bend=rim*rim*rim;
   vec2 at=(p-o*bend*deep*2.3-map.xy)/map.zw;
   vec3 c=mix(texture2D(soft,at).rgb,texture2D(clear,at).rgb,bend*.75);
   // fit: light and colour each by a straight line that rises from the top of the piece to its foot, plus a little light of its own.
@@ -76,7 +76,8 @@ void main(){
   float side=dot(o,normalize(vec2(-.28,-.96))),edge=mix(1.,.5,smoothstep(150.,260.,min(B.z,B.w)));
   float line=smoothstep(1.15,.2,abs(d-.6)),glow=smoothstep(8.,0.,d);
   float hit=mix(.07,1.,pow(max(side,0.),1.4))+.66*pow(max(-side,0.),2.);
-  c+=(line*hit*mix(.18,.24,dark)+glow*glow*hit*.05)*edge;
+  if(fit2.z>0.)c+=line*(.01+.07*max(side,0.)+.16*pow(max(-side,0.),2.));   // on that glass the foot has the brighter line
+  else c+=(line*hit*mix(.18,.24,dark)+glow*glow*hit*.05)*edge;
   c-=(1.-dark)*glow*glow*(1.-max(side,0.))*.035;
   float m=clamp(d*k+.5,0.,1.);gl_FragColor=vec4(clamp(c,0.,1.)*m,m);
 }`;

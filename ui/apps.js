@@ -25,7 +25,7 @@ const dressing = keepDressing();
 dressing.then((d) => { dressed = d; freshen(); if (apps.length) draw(); else load(); }); // the address of an icon needs the settings
 /** The Mac's glass here, measured in a picture of its Apps window and one of the same desktop without it: light and colour of what lies behind, at the
     top and at the foot of the sheet, and the blur. Nothing gets brighter than `most`; where that is too light for white words, --pale (popup.js) shades them. */
-const GLASS = { soft: 14, fit: { light: [.413, .744], colour: [.638, 1.013], add: 17.4, most: .38 } };
+const GLASS = { soft: 14, lightest: .98, fit: { light: [.413, .744], colour: [.638, 1.013], add: 17.4, most: .38 } };
 /** 844 as on the Mac, but at most 58 % of the screen's width, as in windows_ui.rs. The height comes from there as `room`. */
 const across = () => Math.min(844, Math.floor(.58 * (live ? screen.width : innerWidth)));
 const pop = spot(sheet, across, dressing, GLASS), caretMoved = caret(input);
