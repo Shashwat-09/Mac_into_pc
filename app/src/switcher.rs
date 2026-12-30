@@ -716,6 +716,21 @@ mod tests {
         assert!(took < PATIENCE, "{took:?}");
     }
 
+    /// Alt is let go while the sheet is still being made: what comes later finds another turn, and nothing shows.
+    #[test]
+    fn let_go_before_the_sheet_is_there() {
+        let _one = lock(&ONE);
+        let here = native::pics::tests::Here::new("early", |_, _| {});
+        let app = here.app.handle().clone();
+        let turn = lock(&SHEET).begin(plain(&[("Word", 1), ("Mail", 2)]), 1, FULL);
+        assert_eq!(close(&app).map(|a| a.name), Some("Mail".into()), "it is chosen all the same");
+        assert!(show(&app, turn).is_ok());
+        let s = lock(&SHEET);
+        assert!(!s.shown && !s.begun && s.turn == turn + 1 && !BEGUN.load(SeqCst));
+        assert!(close_again(s, &app).is_none(), "a second release does nothing");
+    }
+    fn close_again(s: std::sync::MutexGuard<Sheet>, app: &AppHandle) -> Option<App> { drop(s); close(app) }
+
     #[test]
     fn last_used_first_whatever_lies_on_top() {
         let windows = [win(1, "Word"), win(2, "Chrome"), win(3, "Finder"), win(4, "Word"), win(5, "Chrome")];
