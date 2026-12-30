@@ -1,4 +1,4 @@
-//! Alt+Tab and Win+Tab for our own switcher and Mission Control.
+//! Alt+Tab, Alt+` and Win+Tab for our own switcher and Mission Control.
 //!
 //! A keyboard hook on its own thread asks `Rule`, which knows nothing of Windows. Modifiers always pass, so none can get
 //! stuck. A key is only swallowed when its press began while Alt or Win was down; its repeats and its release belong to it.
@@ -30,6 +30,10 @@ pub enum Key {
     /// Q and H while the switcher is open.
     Quit,
     Hide,
+    /// Home and End while the switcher is open.
+    Edge { end: bool },
+    /// Alt and the key above Tab: another window of the app in front, no switcher. `back`: with Shift.
+    Window { back: bool },
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Config { pub switcher: bool, pub mission: bool }
@@ -52,6 +56,8 @@ const REPEAT_MS: u32 = 1500;
 #[derive(Debug, Clone, Copy)]
 struct Event {
     vk: u16,
+    /// The key above Tab, whatever the layout writes on it.
+    grave: bool,
     down: bool,
     /// Sent by a program, not by the keyboard.
     injected: bool,
@@ -166,6 +172,8 @@ impl Rule {
             match VIRTUAL_KEY(e.vk) {
                 VK_TAB | VK_LEFT | VK_RIGHT => v.send.extend(step(e)),
                 VK_UP | VK_DOWN => {}
+                VK_HOME | VK_END => v.send.push(Key::Edge { end: e.vk == VK_END.0 }),
+                _ if e.grave => v.send.extend(step(e)),
                 VK_Q => v.send.push(Key::Quit),
                 VK_H => v.send.push(Key::Hide),
                 VK_ESCAPE => self.end(Key::Cancel, &mut v.send),
@@ -177,6 +185,9 @@ impl Rule {
             v.send.extend(step(e));
         } else if e.vk == VK_TAB.0 && self.cfg.mission && win && !alt && e.mods & (CTRL | SHIFT) == 0 {
             v.send.push(Key::Mission);
+        // Only the left Alt: the right one is AltGr on many keyboards, and types something with this key.
+        } else if e.grave && self.cfg.switcher && self.down == LALT && e.mods & (RALT | CTRL) == 0 {
+            v.send.push(Key::Window { back: e.mods & SHIFT != 0 });
         } else {
             return v;
         }
@@ -200,6 +211,7 @@ fn step(e: Event) -> Option<Key> {
         VK_TAB => Some(Key::Next { back: e.mods & SHIFT != 0 }),
         VK_RIGHT => Some(Key::Next { back: false }),
         VK_LEFT => Some(Key::Next { back: true }),
+        _ if e.grave => Some(Key::Next { back: true }),
         _ => None,
     }
 }
@@ -226,11 +238,14 @@ impl Answers {
     fn hung(&self) -> bool { self.waiting() && self.now().saturating_sub(self.since.load(SeqCst)) > PATIENCE_MS }
 }
 
+/// The key above Tab. On a Japanese keyboard it turns the Japanese input on and off, also with Alt: there it stays what it is.
+fn is_grave(vk: u16, scan: u32) -> bool { scan == 0x29 && !matches!(vk, 0x19 | 0xF3 | 0xF4) }
+
 /// What to tell the app about a key that waited for `age`. Never switch to another app seconds after the fact.
 fn still_meant(key: Key, age: Duration) -> Option<Key> {
     match key {
         _ if age <= LATE => Some(key),
-        Key::Mission => None,
+        Key::Mission | Key::Window { .. } => None,
         _ => Some(Key::Cancel),
     }
 }
@@ -321,7 +336,7 @@ fn handle(k: &KBDLLHOOKSTRUCT) -> bool {
     let v = with_state(|s| {
         if !s.rule.cares(vk) { return Verdict::default(); }
         let mut v = s.rule.on(Event {
-            vk, injected, down: !k.flags.contains(LLKHF_UP), held: is_down(VIRTUAL_KEY(vk)), mods: modifiers(), time: k.time,
+            vk, injected, grave: is_grave(vk, k.scanCode), down: !k.flags.contains(LLKHF_UP), held: is_down(VIRTUAL_KEY(vk)), mods: modifiers(), time: k.time,
             hung: s.answers.hung(), closed: s.answers.closed.swap(false, SeqCst),
         });
         if !tell(s, std::mem::take(&mut v.send)) { v.swallow = false; }
@@ -392,6 +407,7 @@ mod tests {
     const SH: u16 = VK_LSHIFT.0;
     const CT: u16 = VK_LCONTROL.0;
     const ESC: u16 = VK_ESCAPE.0;
+    const GRAVE: u16 = VK_OEM_3.0;
     const ON: Key = Key::Next { back: false };
     const BACK: Key = Key::Next { back: true };
 
@@ -404,7 +420,7 @@ mod tests {
         /// True when it was swallowed.
         fn key(&mut self, vk: u16, down: bool) -> bool {
             self.time = self.time.wrapping_add(30);
-            let e = Event { vk, down, injected: false, held: self.known.contains(&vk), mods: self.mods(), time: self.time, hung: self.hung, closed: std::mem::take(&mut self.closed) };
+            let e = Event { vk, grave: vk == GRAVE, down, injected: false, held: self.known.contains(&vk), mods: self.mods(), time: self.time, hung: self.hung, closed: std::mem::take(&mut self.closed) };
             let v = if !self.away && self.rule.cares(vk) { self.rule.on(e) } else { Verdict::default() };
             self.sent.extend(v.send);
             if v.mask { self.masks.push(vk); }
@@ -464,7 +480,7 @@ mod tests {
     fn the_keys_of_the_open_sheet() {
         let mut d = Desk::new(BOTH);
         d.press(LA); d.tap(TAB); d.told();
-        for (vk, key) in [(VK_RIGHT.0, Some(ON)), (VK_LEFT.0, Some(BACK)), (VK_UP.0, None), (VK_DOWN.0, None), (VK_Q.0, Some(Key::Quit)), (VK_H.0, Some(Key::Hide))] {
+        for (vk, key) in [(VK_RIGHT.0, Some(ON)), (VK_LEFT.0, Some(BACK)), (VK_UP.0, None), (VK_DOWN.0, None), (VK_HOME.0, Some(Key::Edge { end: false })), (VK_END.0, Some(Key::Edge { end: true })), (GRAVE, Some(BACK)), (VK_Q.0, Some(Key::Quit)), (VK_H.0, Some(Key::Hide))] {
             assert_eq!(d.tap(vk), (true, true));
             assert_eq!(d.told(), Vec::from_iter(key));
         }
@@ -480,6 +496,47 @@ mod tests {
         d.release(LA);
         assert_eq!(d.told(), [Key::Cancel, ON, Key::Done]);
         assert_eq!(d.masks, [LA]);
+    }
+
+    #[test]
+    fn the_key_above_tab_goes_through_the_windows_of_one_app() {
+        let mut d = Desk::new(BOTH);
+        d.press(LA);
+        assert_eq!((d.tap(GRAVE), d.tap(GRAVE)), ((true, true), (true, true)));
+        d.press(SH); d.tap(GRAVE); d.release(SH);
+        d.release(LA);
+        let (on, back) = (Key::Window { back: false }, Key::Window { back: true });
+        assert_eq!(d.told(), [on, on, back], "no sheet begins, so none has to end");
+        assert_eq!(d.masks, [SH, LA], "no menu bar opens, the keyboard language stays");
+        // Held down it changes the window once.
+        d.press(LA); d.press(GRAVE); d.press(GRAVE); d.press(GRAVE); d.release(LA);
+        assert!(d.press(GRAVE) && d.release(GRAVE), "the rest of that press writes nothing");
+        assert_eq!(d.told(), [on]);
+        // While the sheet is open: one to the left, also when it repeats, and with Shift.
+        d.press(LA); d.tap(TAB); d.press(GRAVE); d.press(GRAVE); d.release(GRAVE); d.press(SH); d.tap(GRAVE); d.release(SH); d.release(LA);
+        assert_eq!(d.told(), [ON, BACK, BACK, BACK, Key::Done]);
+        assert!(d.known.is_empty());
+    }
+
+    #[test]
+    fn the_key_above_tab_stays_a_letter() {
+        let mut d = Desk::new(BOTH);
+        assert_eq!(d.tap(GRAVE), (false, false));
+        for others in [&[RA][..], &[CT, RA], &[CT, LA], &[LA, RA], &[LW], &[LW, LA], &[SH], &[CT]] {
+            for k in others { d.press(*k); }
+            assert_eq!(d.tap(GRAVE), (false, false), "{others:?}");
+            for k in others { d.release(*k); }
+        }
+        assert!(d.told().is_empty() && d.masks.is_empty() && d.known.is_empty());
+        let mut only = Desk::new(Config { switcher: false, mission: true });
+        only.press(LA);
+        assert_eq!(only.tap(GRAVE), (false, false), "Alt + Tab is that of Windows, so this is too");
+        d.press(LA);
+        d.hung = true;
+        assert_eq!(d.tap(GRAVE), (false, false), "nobody would answer");
+        // By its place, not by what is written on it; and not where it turns the Japanese input on.
+        assert!(is_grave(GRAVE, 0x29) && is_grave(VK_OEM_5.0, 0x29) && !is_grave(GRAVE, 0x28));
+        assert!([0x19, 0xF3, 0xF4].iter().all(|vk| !is_grave(*vk, 0x29)));
     }
 
     #[test]
@@ -553,7 +610,7 @@ mod tests {
     fn nothing_gets_stuck_when_the_hook_is_away_for_a_while() {
         let mut seed = 0x1234_5678_9ABC_DEF1u64;
         let mut rnd = move |n: u64| { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; seed % n };
-        let keys = [LA, LA, TAB, TAB, TAB, LW, SH, CT, RA, VK_RETURN.0, VK_Q.0, b'A' as u16];
+        let keys = [LA, LA, TAB, TAB, TAB, LW, SH, CT, RA, VK_RETURN.0, VK_Q.0, GRAVE, b'A' as u16];
         let mut gaps = 0;
         for _ in 0..200_000 {
             let (mut d, mut fingers, mut was_away) = (Desk::new(BOTH), Vec::<u16>::new(), false);
@@ -639,7 +696,7 @@ mod tests {
         d.press(LA);
         assert_eq!(d.tap(TAB), (false, false), "Alt was down before we came");
         d.release(LA);
-        let e = Event { vk: LA, down: true, injected: true, held: false, mods: 0, time: 0, hung: false, closed: false };
+        let e = Event { vk: LA, grave: false, down: true, injected: true, held: false, mods: 0, time: 0, hung: false, closed: false };
         assert_eq!((d.rule.on(e), d.rule.down), (Verdict::default(), 0));
         d.press(LA);
         assert_eq!(d.rule.on(Event { vk: TAB, mods: LALT, ..e }), Verdict::default());
@@ -659,6 +716,7 @@ mod tests {
         assert!(!a.waiting());
         let old = LATE * 2;
         assert_eq!((still_meant(ON, old), still_meant(Key::Done, old), still_meant(Key::Mission, old)), (Some(Key::Cancel), Some(Key::Cancel), None));
+        assert_eq!(still_meant(Key::Window { back: false }, old), None);
         assert_eq!(still_meant(Key::Done, Duration::ZERO), Some(Key::Done));
     }
 
@@ -667,7 +725,7 @@ mod tests {
     fn nothing_ever_gets_stuck() {
         let mut seed = 0x9E37_79B9_7F4A_7C15u64;
         let mut rnd = move |n: u64| { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; seed % n };
-        let keys = [LA, RA, LW, VK_RWIN.0, SH, CT, TAB, TAB, TAB, ESC, VK_Q.0, VK_H.0, VK_LEFT.0, VK_RETURN.0, VK_F4.0, b'A' as u16];
+        let keys = [LA, RA, LW, VK_RWIN.0, SH, CT, TAB, TAB, TAB, ESC, VK_Q.0, VK_H.0, VK_LEFT.0, VK_RETURN.0, VK_F4.0, GRAVE, VK_HOME.0, b'A' as u16];
         let (mut events, mut swallowed, start) = (0u64, 0u64, Instant::now());
         for n in 0..200_000 {
             let mut d = Desk::new(match n % 4 { 0 => Config { switcher: true, mission: false }, 1 => Config { switcher: false, mission: true }, _ => BOTH });
@@ -739,7 +797,7 @@ mod tests {
             let mut s = s.borrow_mut();
             let r = &mut s.as_mut().expect("still there").rule;
             assert!(r.begun && r.eaten == [(TAB, 0)]);
-            let up = |vk| Event { vk, down: false, injected: false, held: vk == LA, mods: LALT, time: 50, hung: false, closed: false };
+            let up = |vk| Event { vk, grave: false, down: false, injected: false, held: vk == LA, mods: LALT, time: 50, hung: false, closed: false };
             assert!(r.on(up(TAB)).swallow);
             assert_eq!(r.on(up(LA)), Verdict { swallow: false, send: vec![Key::Done], mask: true });
         });

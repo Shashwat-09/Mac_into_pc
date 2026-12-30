@@ -69,8 +69,9 @@ const DARK: Tone = Tone { lively: 1.25, ink: WHITE, quiet: 0.82, well: 0.13, flo
 const LIGHT: Tone = Tone { lively: 1.08, ink: INK, quiet: 0.78, well: 0., floor: [0.34, 0.74, 1.] };
 
 /// dark: white words. white: a light sheet over white, where white wells cannot be seen. over: more tint than it had to begin with.
+/// lively: how much stronger the colours behind come through. thin: a plain pane, see `clear_tint`.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Tint { pub dark: bool, pub colour: Rgb, pub alpha: f64, pub white: bool, over: f64 }
+pub struct Tint { pub dark: bool, pub colour: Rgb, pub alpha: f64, pub white: bool, over: f64, lively: f64, thin: bool }
 
 /// The least tint with which the quiet text passes over (nearly) all samples.
 fn need(raw: &[Rgb], dark: bool, skin: Skin, sort: &Sort, amount: f64, capped: bool) -> Tint {
@@ -99,7 +100,7 @@ fn need(raw: &[Rgb], dark: bool, skin: Skin, sort: &Sort, amount: f64, capped: b
             let ground = mix(mix(*s, colour, a), WHITE, well);
             if contrast(mix(ground, t.ink, quiet), ground) < target { fails += 1; if fails > bad { break; } }
         }
-        if fails <= bad || a >= 1. { return Tint { dark, colour, alpha: a, over: a - floor, white: avg.iter().all(|v| *v > 228.) }; }
+        if fails <= bad || a >= 1. { return Tint { dark, colour, alpha: a, over: a - floor, white: avg.iter().all(|v| *v > 228.), lively: if capped { 1.12 } else { t.lively }, thin: false }; }
         a += 0.03;
     }
 }
@@ -112,7 +113,42 @@ pub fn solve(samples: &[Rgb], wish: &Wish, sort: &Sort) -> Tint {
     if (d.over - l.over).abs() < 0.07 { if wish.usual { d } else { l } } else if d.over < l.over { d } else { l }
 }
 
+/// The clear glass of the app switcher. The numbers of the light one are measured on a Mac: over white it is 229, over a dark window (44, 50, 61)
+/// it is (70, 76, 90), a blue folder is a bit bluer in it. `more`: what comes on top when the name needs a denser one.
+struct Clear { base: f64, more: f64, floor: [f64; 3], ink: Rgb }
+const CLEAR_DARK: Clear = Clear { base: 44., more: 16., floor: [0.5, 0.72, 1.], ink: WHITE };
+const CLEAR_LIGHT: Clear = Clear { base: 149., more: 250., floor: [0.255, 0.74, 1.], ink: INK };
+const VIVID: f64 = 1.65;
+/// It gets denser only when the name cannot be read on most of the line where names stand. A smaller part, as where a dark window reaches under a
+/// light sheet, stays as clear as on the Mac: there the name brings a veil of its own (native/switcher.rs).
+const MOST: f64 = 0.8;
+/// `line`: what lies behind the line with the names.
+fn clear(line: &[Rgb], wish: &Wish) -> Tint {
+    let usual = [if wish.usual { [40., 38., 50.] } else { [225., 224., 232.] }];
+    let line = if line.is_empty() { &usual } else { line };
+    let one = |dark: bool| {
+        let t = if dark { &CLEAR_DARK } else { &CLEAR_LIGHT };
+        let [glass, smoke, solid] = t.floor;
+        let floor = match wish.skin {
+            Skin::Glass => glass * (0.5 + wish.amount.min(0.5)) + (smoke - glass) * (wish.amount - 0.5).max(0.) * 2.,
+            Skin::Smoke => smoke,
+            Skin::Solid => solid,
+        };
+        let colour = |a: f64| (t.base * a.min(floor) + t.more * (a - floor).max(0.)) / a;
+        let read = |a: f64| line.iter().filter(|c| contrast(mix(vivid(**c, VIVID), [colour(a); 3], a), t.ink) >= TARGET).count() as f64 / line.len() as f64;
+        let (first, mut a) = (read(floor), floor);
+        while a < 1. && read(a) < MOST { a = (a + 0.02).min(1.); }
+        (Tint { dark, colour: [colour(a); 3], alpha: a, white: false, over: a - floor, lively: VIVID, thin: true }, first)
+    };
+    match wish.dark {
+        Some(dark) => one(dark).0,
+        None => { let ((d, on_dark), (l, on_light)) = (one(true), one(false)); if if (on_dark - on_light).abs() < 0.07 { wish.usual } else { on_dark > on_light } { d } else { l } }
+    }
+}
+
 // ---------- the picture behind, blurred ----------
+/// How soft the middle of a glass is, css px, unless its sheet asks for another (`soft`).
+pub const SOFT: f32 = 27.;
 /// Blue, green, red, rows from the top.
 struct Small { w: usize, h: usize, px: Vec<u8> }
 /// What lies behind a sheet: once soft, for the middle of the glass, and once nearly clear, for its rim. `map`: where it lies, css px from the
@@ -170,7 +206,7 @@ fn boxes(line: &[u8], n: usize, mut put: impl FnMut(usize, [u8; 3])) {
     }
 }
 /// A picture made as small as `w` x `h` and blurred by `px`. It is first laid down a bit larger, so its own edge never fades to nothing.
-fn blurred(from: &Small, w: usize, h: usize, px: usize) -> Small {
+fn blurred(from: &Small, w: usize, h: usize, px: f32) -> Small {
     let (kx, ky) = (from.w as f32 / w as f32, from.h as f32 / h as f32);
     let across = steps(from.w, w, 0.5 * kx - 0.5, kx);
     let (mut own, mut line) = (vec![0u8; w * h * 3], vec![0f32; from.w * 3]);
@@ -190,7 +226,7 @@ fn blurred(from: &Small, w: usize, h: usize, px: usize) -> Small {
     drop(turned);
     // Near the edge the blur has let nothing in: there the larger picture comes through.
     let edge = |len: usize| { let mut a = vec![0u8; len]; boxes(&vec![255; len * 3], n, |i, v| a[i] = v[0]); a };
-    let (ax, ay, more) = (edge(w), edge(h), px as f32);
+    let (ax, ay, more) = (edge(w), edge(h), px);
     let (kx, ky) = (from.w as f32 / (w as f32 + 2. * more), from.h as f32 / (h as f32 + 2. * more));
     for y in 0..h {
         for x in 0..w {
@@ -208,21 +244,24 @@ fn blurred(from: &Small, w: usize, h: usize, px: usize) -> Small {
 fn near(v: f32) -> i32 { (v + 0.5).floor() as i32 }
 
 impl Ground {
-    fn new(from: Small, map: R, screen: bool) -> Option<Ground> {
+    fn new(from: Small, map: R, screen: bool, soft: f32) -> Option<Ground> {
         if from.w < 2 || from.h < 2 || map.w <= 0. || map.h <= 0. { return None; }
         let (w, h) = (near(map.w / 3.).clamp(8, 4096) as usize, near(map.h / 3.).clamp(8, 4096) as usize);
+        // One that is hardly soft needs a larger picture, and has no use for a clearer one at its rim.
+        if soft < 9. { return Some(Ground { soft: blurred(&from, w * 2, h * 2, soft * 2. / 3.), clear: Small { w: 2, h: 2, px: vec![0; 12] }, map, screen }); }
         let (soft, clear) = std::thread::scope(|s| {
-            let soft = s.spawn(|| blurred(&from, w, h, 9));
-            let clear = blurred(&from, w * 2, h * 2, 2);
+            let soft = s.spawn(|| blurred(&from, w, h, soft / 3.));
+            let clear = blurred(&from, w * 2, h * 2, 2.);
             (soft.join(), clear)
         });
         Some(Ground { soft: soft.ok()?, clear, map, screen })
     }
-    pub fn from_image(i: &Image, map: R) -> Option<Ground> {
-        Ground::new(Small { w: i.w() as usize, h: i.h() as usize, px: i.bits().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect() }, map, i.is_of_screen())
+    pub fn from_image(i: &Image, map: R) -> Option<Ground> { Ground::soft_image(i, map, SOFT) }
+    pub fn soft_image(i: &Image, map: R, soft: f32) -> Option<Ground> {
+        Ground::new(Small { w: i.w() as usize, h: i.h() as usize, px: i.bits().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect() }, map, i.is_of_screen(), soft)
     }
     /// The file that backdrop.rs keeps: 24 bits, the lowest line first.
-    pub fn from_bmp(file: &[u8], map: R) -> Option<Ground> {
+    pub fn from_bmp(file: &[u8], map: R, soft: f32) -> Option<Ground> {
         let n = |at: usize| Some(i32::from_le_bytes(file.get(at..at + 4)?.try_into().ok()?));
         let (from, w, h) = (n(10)? as usize, n(18)?, n(22)?);
         if !file.starts_with(b"BM") || file.get(28..30)? != [24, 0] || w < 1 || h < 1 { return None; }
@@ -230,12 +269,13 @@ impl Ground {
         let stride = (w * 3 + 3) & !3;
         let mut px = Vec::with_capacity(w * h * 3);
         for line in file.get(from..from + stride * h)?.chunks_exact(stride).rev() { px.extend_from_slice(&line[..w * 3]); }
-        Ground::new(Small { w, h, px }, map, true)
+        Ground::new(Small { w, h, px }, map, true, soft)
     }
     /// The picture that `backdrop::take` has just taken. `left`, `top`: where the sheet lies in the window that was named there, css px.
-    pub fn of(app: &AppHandle, g: &backdrop::Glass, left: f64, top: f64) -> Option<Ground> {
+    pub fn of(app: &AppHandle, g: &backdrop::Glass, left: f64, top: f64) -> Option<Ground> { Ground::soft_of(app, g, left, top, SOFT) }
+    pub fn soft_of(app: &AppHandle, g: &backdrop::Glass, left: f64, top: f64, soft: f32) -> Option<Ground> {
         let file: Arc<Vec<u8>> = backdrop::picture(app, g.v)?;
-        Ground::from_bmp(&file, R::new((g.x - left) as f32, (g.y - top) as f32, g.w as f32, g.h as f32))
+        Ground::from_bmp(&file, R::new((g.x - left) as f32, (g.y - top) as f32, g.w as f32, g.h as f32), soft)
     }
     /// What is made of this has the same colours: those of the screen, or sRGB.
     fn kind(&self, i: Image) -> Image { if self.screen { i.of_screen() } else { i } }
@@ -259,6 +299,8 @@ impl Ground {
     }
     /// The tint of a sheet that lies there, css px as `map` counts.
     pub fn tint(&self, r: R, wish: &Wish, sort: &Sort) -> Tint { solve(&self.sample(r), wish, sort) }
+    /// That of a plain pane, as clear as the name allows that stands somewhere in `line`.
+    pub fn clear_tint(&self, line: R, wish: &Wish) -> Tint { clear(&self.sample(line), wish) }
 }
 
 // ---------- the lens ----------
@@ -283,7 +325,9 @@ impl Shape {
 }
 fn smooth(from: f32, to: f32, v: f32) -> f32 { let t = ((v - from) / (to - from)).clamp(0., 1.); t * t * (3. - 2. * t) }
 
-struct Lens<'a> { g: &'a Ground, r: R, k: f32, wide: usize, high: usize, edge: Shape, inner: Shape, deep: f32, shine: f32, dark: bool, tint: [f32; 3], alpha: f32, lively: f32, cap: f32, trace: f32 }
+struct Lens<'a> { g: &'a Ground, r: R, k: f32, wide: usize, high: usize, edge: Shape, inner: Shape, deep: f32, shine: f32, dark: bool, tint: [f32; 3], alpha: f32, lively: f32, cap: f32, trace: f32, thin: bool }
+/// The thin line of light around a plain pane: over a dark window 25 of 255, over white it is hardly there.
+const LINE: f32 = 0.14;
 
 impl Lens<'_> {
     fn rim(&self, x: f32, y: f32) -> Rim {
@@ -296,6 +340,10 @@ impl Lens<'_> {
         let (ox, oy) = (gx / long, gy / long);
         let rim = (1. - d / self.deep).clamp(0., 1.);
         let bend = rim * rim * rim;
+        if self.thin { // bent a little at the very edge, and the same line all around
+            let far = bend * self.deep * 1.2;
+            return Rim { x: ox * far, y: oy * far, there, grey: (1. - smooth(0.2, 1.15, (d - 0.6).abs())) * LINE, ..Rim::default() };
+        }
         // Light falls from above, a little from the left; the lower edge catches what comes through. Hardly any at the sides.
         let side = ox * -0.28 + oy * -0.96;
         let line = 1. - smooth(0.2, 1.15, (d - 0.6).abs());
@@ -319,7 +367,7 @@ impl Lens<'_> {
         q.map(|v| v * k)
     }
     fn put(&self, o: &mut [u8], c: [f32; 3], r: &Rim) {
-        let (light, white) = (r.light * 255., if self.dark { 255. } else { 0. });
+        let (light, white) = (r.light * 255., if self.dark || self.thin { 255. } else { 0. });
         for i in 0..3 {
             let v = (c[i] + light).clamp(0., 255.);
             o[i] = ((v + (white - v) * r.grey) * r.there + 0.5) as u8;
@@ -401,10 +449,10 @@ pub fn lens(g: &Ground, r: R, radius: f32, scale: f32, t: &Tint, sort: &Sort) ->
     let capped = sort.cap > 0. && t.dark;
     let small = r.w.min(r.h);
     let l = Lens {
-        g, r, k: scale, wide, high, edge: Shape::new(r, radius), inner: Shape::new(r.inset(1.), radius), deep: (small * 0.32).min(20.),
+        g, r, k: scale, wide, high, edge: Shape::new(r, radius), inner: Shape::new(r.inset(1.), radius), deep: if t.thin { 10. } else { (small * 0.32).min(20.) },
         shine: 1. - 0.5 * smooth(150., 260., small), // a large sheet shines less
-        dark: t.dark, tint: [2, 1, 0].map(|i| t.colour[i] as f32), alpha: t.alpha as f32, lively: if capped { 1.12 } else if t.dark { 1.25 } else { 1.08 },
-        cap: if capped { sort.cap as f32 } else { 0. }, trace: if t.dark { sort.trace.0 } else { sort.trace.1 },
+        dark: t.dark, tint: [2, 1, 0].map(|i| t.colour[i] as f32), alpha: t.alpha as f32, lively: t.lively as f32,
+        cap: if capped { sort.cap as f32 } else { 0. }, trace: if t.dark { sort.trace.0 } else { sort.trace.1 }, thin: t.thin,
     };
     let mut bits = vec![0u8; wide * high * 4];
     // Three at once: each a part of the rows. A small one is done before a second thread has begun.
@@ -453,6 +501,26 @@ pub fn lay(c: &mut Canvas, r: R, radius: f32, p: &Pane) {
         }
     }
     c.restore();
+}
+
+/// The plain pane of the app switcher at `r`; the names stand in `line`. Without a picture opaque, as every sheet.
+pub fn clear_pane(g: Option<&Ground>, r: R, line: R, radius: f32, scale: f32, wish: &Wish) -> Pane {
+    let tint = g.map_or_else(|| clear(&[], &Wish { skin: Skin::Solid, ..*wish }), |g| g.clear_tint(line, wish));
+    Pane { glass: g.filter(|_| wish.skin != Skin::Solid).map(|g| lens(g, r, radius, scale, &tint, &Sort::default())), tint }
+}
+/// How dense a veil (black behind white words, white behind black ones) makes this piece of a picture good for them: 4.5:1 for all but the worst
+/// hundredth of it. 0: it is good as it is.
+pub fn veil(i: &Image, x: u32, y: u32, w: u32, h: u32, dark: bool) -> f32 {
+    let (ink, veil) = if dark { (WHITE, [0.; 3]) } else { (INK, WHITE) };
+    let mut all: Vec<(f64, Rgb)> = (y..(y + h).min(i.h())).flat_map(|y| (x..(x + w).min(i.w())).map(move |x| (x, y))).map(|(x, y)| {
+        let p = i.pixel(x, y);
+        let c = [p[0] as f64, p[1] as f64, p[2] as f64];
+        (contrast(c, ink), c)
+    }).collect();
+    if all.is_empty() { return 0.; }
+    let at = all.len() / 100;
+    let worst = all.select_nth_unstable_by(at, |a, b| a.0.total_cmp(&b.0)).1.1;
+    (0..=50).map(|k| k as f64 / 50.).find(|k| contrast(mix(worst, veil, *k), ink) >= if *k > 0. { TARGET + 0.15 } else { TARGET - 0.05 }).unwrap_or(1.) as f32
 }
 
 // ---------- for menus ----------
@@ -574,7 +642,7 @@ mod tests {
             let i = lens(&g, r, radius, 1.5, &t, &sort);
             let l = Lens {
                 g: &g, r, k: 1.5, wide: 300, high: 150, edge: Shape::new(r, radius), inner: Shape::new(r.inset(1.), radius), deep: 20., shine: 1., dark: true,
-                tint: [2, 1, 0].map(|i| t.colour[i] as f32), alpha: t.alpha as f32, lively: if cap > 0. { 1.12 } else { 1.25 }, cap: cap as f32, trace,
+                tint: [2, 1, 0].map(|i| t.colour[i] as f32), alpha: t.alpha as f32, lively: if cap > 0. { 1.12 } else { 1.25 }, cap: cap as f32, trace, thin: false,
             };
             for y in 0..150 { for x in 0..300 {
                 let (px, py) = ((x as f32 + 0.5) / 1.5, (y as f32 + 0.5) / 1.5);
@@ -593,6 +661,40 @@ mod tests {
         }
     }
 
+    /// The pane of the app switcher over what lay behind that of the Mac: its colours, and how soft an edge gets.
+    #[test]
+    fn a_clear_pane_is_that_of_the_mac() {
+        let light = Wish { dark: Some(false), ..WISH };
+        let (r, line) = (R::new(0., 0., 300., 90.), R::new(0., 70., 300., 20.));
+        let over = |c: [u8; 3], w: &Wish| {
+            let i = Image::from_rgba(297, 139, &[c[0], c[1], c[2], 255].repeat(297 * 139));
+            clear_pane(Ground::soft_image(&i, around(300., 90.), 2.).as_ref(), r, line, 28., 1.5, w)
+        };
+        for (behind, mac) in [([255, 255, 255], [229, 229, 229]), ([44, 50, 61], [70, 76, 90]), ([132, 201, 241], [113, 196, 246])] {
+            // Of the light window only a part was dark: there it stays as clear as over white.
+            let p = lens(&Ground::soft_image(&Image::from_rgba(60, 40, &[behind[0], behind[1], behind[2], 255].repeat(2400)), around(300., 90.), 2.).unwrap(), r, 28., 1.5, &over([255; 3], &light).tint, &Sort::default()).pixel(225, 60);
+            assert!(p.iter().zip(mac).all(|(a, b)| a.abs_diff(b) <= 4), "{behind:?}: {p:?}, on the Mac {mac:?}");
+        }
+        // An edge from black to white: 5.2 css px from a tenth to nine tenths on the Mac.
+        let edge = Image::from_rgba(297, 139, &(0..297 * 139).flat_map(|i| if i % 297 < 148 { [0, 0, 0, 255] } else { [255; 4] }).collect::<Vec<u8>>());
+        let p = clear_pane(Ground::soft_image(&edge, around(300., 90.), 2.).as_ref(), r, line, 28., 1.5, &light).glass.unwrap();
+        let (lo, hi) = (p.pixel(30, 60)[0] as f32, p.pixel(420, 60)[0] as f32);
+        let wide = (0..450).filter(|x| { let v = (p.pixel(*x, 60)[0] as f32 - lo) / (hi - lo); (0.1..0.9).contains(&v) }).count() as f32 / 1.5;
+        assert!((4.5..7.).contains(&wide), "{wide} css px");
+        // Light or dark by what lies behind, and always good for the name; a line of light around it over a dark window.
+        let auto = Wish { usual: false, ..WISH };
+        let (white, black) = (over([255; 3], &auto), over([8; 3], &auto));
+        assert!(!white.dark() && black.dark());
+        let i = black.glass.unwrap();
+        assert!(i.pixel(225, 0)[0].max(i.pixel(225, 1)[0]) >= i.pixel(225, 60)[0] + 15 && i.pixel(225, 134)[0].max(i.pixel(225, 133)[0]) >= i.pixel(225, 60)[0] + 15);
+        for w in [Wish { dark: Some(true), ..WISH }, light, auto] { for v in [0, 60, 128, 200, 255] {
+            let p = over([v; 3], &w);
+            assert_eq!(veil(p.glass.as_ref().unwrap(), 60, 105, 200, 24, p.dark()), 0., "{v} {w:?}");
+        } }
+        let more = |amount| over([20; 3], &Wish { dark: Some(true), amount, ..WISH }).tint.alpha;
+        assert!(more(0.) < more(0.5) && more(0.5) < more(1.), "the slider of the settings");
+    }
+
     #[test]
     fn a_file_of_the_screen_is_read_as_it_is() {
         let i = busy(31, 17);
@@ -604,11 +706,11 @@ mod tests {
             for x in 0..31 { let p = i.pixel(x, y); file.extend_from_slice(&[p[2], p[1], p[0]]); }
             file.extend_from_slice(&[0; 3]); // 93 bytes, padded to 96
         }
-        let (a, b) = (Ground::from_bmp(&file, around(60., 30.)).unwrap(), Ground::from_image(&i, around(60., 30.)).unwrap());
+        let (a, b) = (Ground::from_bmp(&file, around(60., 30.), SOFT).unwrap(), Ground::from_image(&i, around(60., 30.)).unwrap());
         assert!(a.soft.px == b.soft.px && a.clear.px == b.clear.px);
         // The glass over a copy of the screen is not converted to its colours once more; over a picture of a file it is.
         for (g, screen) in [(&a, true), (&b, false), (&Ground::from_image(&i.clone().of_screen(), around(60., 30.)).unwrap(), true)] { assert_eq!(pane(Some(g), 60., 30., 8., 1.5, &Sort::default(), &WISH).glass.unwrap().is_of_screen(), screen); }
-        for broken in [&file[..200], &[][..], b"BM", b"PNG and something that is no picture at all, but long enough for a head"] { assert!(Ground::from_bmp(broken, around(60., 30.)).is_none()); }
+        for broken in [&file[..200], &[][..], b"BM", b"PNG and something that is no picture at all, but long enough for a head"] { assert!(Ground::from_bmp(broken, around(60., 30.), SOFT).is_none()); }
     }
 
     /// Under 15 ms in a release build. The best of some: this PC does other things too.
@@ -645,7 +747,7 @@ mod tests {
                 skin: if c[5]["skin"] == "smoke" { Skin::Smoke } else { Skin::Glass }, usual: c[5]["dark"] == true, amount: n(&c[6]) / 100.,
             };
             let map = if c[7].is_object() { R::new(n(&c[7]["x"]) as f32, n(&c[7]["y"]) as f32, n(&c[7]["w"]) as f32, n(&c[7]["h"]) as f32) } else { around(w, h) };
-            let g = Ground::from_bmp(&file, map).unwrap();
+            let g = Ground::from_bmp(&file, map, SOFT).unwrap();
             let p = pane(Some(&g), w, h, n(&c[3]) as f32, 1.5, &sort, &wish);
             println!("{i} {:?} {:.2} dark {} white {}", p.tint.colour, p.tint.alpha, p.tint.dark, p.tint.white);
             p.glass.unwrap().save_png(format!("{dir}/out/ours-{i}.png")).unwrap();

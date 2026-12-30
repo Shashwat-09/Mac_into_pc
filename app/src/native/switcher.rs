@@ -6,19 +6,22 @@ use vt_draw::{number_of, render, Act, Align, Canvas, Colour, Face, Font, Image, 
 use vt_win::Rect;
 use windows::Win32::UI::WindowsAndMessaging::WM_MOUSEHWHEEL;
 
-use super::{hud::{asked::Forced, framed, glass::{self, Ground, Pane, Sort, Wish}, ground, hair, lent::Lent, spoken}, pics};
+use super::{hud::{asked::Forced, framed, glass::{self, Ground, Pane, Wish}, hair, lent::Lent, spoken}, pics};
+use crate::backdrop;
 
 /// app/src/switcher.rs starts this part: it has the switch of the settings.
 pub fn start(_app: &AppHandle) {}
 
-/// A trace of grey: a light sheet can be seen over a white window, a dark one over a black one.
-const SORT: Sort = Sort { bare: false, cover: 0., cap: 0., trace: (0.08, 0.08) };
+/// What lies behind stays easy to recognise, as on the Mac: only so soft, css px.
+const SOFT: f32 = 2.;
 /// Css px, as in ui/switcher.css. Beside and over the sheet: room for its shadow. The line with the name is under the icons.
 const BESIDE: f32 = 30.;
 const ABOVE: f32 = 16.;
 const UNDER: f32 = 22.;
 const NARROW: f32 = 176.;
-const ROUND: f32 = 0.31;
+/// The corners of the sheet, of its height, and those of the frame, of the picture of an icon. Measured on a Mac: 57 of 173, 35 around 104.
+const ROUND: f32 = 0.328;
+const FRAME: f32 = 0.275;
 /// Of a picture of 128 so much is the tile that one sees.
 const TILE: f32 = 103. / 128.;
 /// Where the row goes on beyond the sheet it fades from here to there; so much of the neighbours is to be seen.
@@ -56,7 +59,7 @@ struct Strip {
 impl Strip {
     fn new() -> Strip {
         let wish = Wish { dark: Some(true), skin: crate::settings::Skin::Solid, usual: true, amount: 0.5 };
-        Strip { row: Row::default(), wide: 0., scale: 1., scroll: 0., icons: HashMap::new(), pane: glass::pane(None, 0., 0., 0., 1., &SORT, &wish), ground: None, forced: None, wish, laid: R::default(), from: None, down: None }
+        Strip { row: Row::default(), wide: 0., scale: 1., scroll: 0., icons: HashMap::new(), pane: glass::clear_pane(None, R::default(), R::default(), 0., 1., &wish), ground: None, forced: None, wish, laid: R::default(), from: None, down: None }
     }
     /// What the frame of a contrast theme takes from the inside.
     fn edge(&self) -> f32 { if self.forced.is_some() { hair(self.scale) } else { 0. } }
@@ -154,12 +157,19 @@ impl Strip {
         render(self.wide.min(1000.), ABOVE + self.row.sheet(self.wide).h, self.scale, |c| self.draw(c));
         (self.row.open, self.wide) = (false, wide);
     }
-    fn draw(&self, c: &mut Canvas) {
+    fn draw(&self, c: &mut Canvas) { if let Some(word) = self.under(c) { self.name(c, word); } }
+    /// All but the letters of the name. Where that stands.
+    fn under(&self, c: &mut Canvas) -> Option<R> {
         let r = &self.row;
-        if !r.open || r.apps.is_empty() { return; }
+        if !r.open || r.apps.is_empty() { return None; }
         let (sheet, port, dark) = (r.sheet(self.wide), self.port(), self.pane.dark());
         let radius = sheet.h * ROUND;
-        match &self.forced { Some(f) => framed(c, sheet, radius, f), None => glass::lay(c, sheet, radius, &self.pane) }
+        match (&self.forced, &self.pane.glass) {
+            (Some(f), _) => framed(c, sheet, radius, f),
+            // No shade: that of the Mac has none.
+            (None, Some(g)) => { c.save(); c.crisp(true); c.image(g, sheet, 1.); c.restore(); }
+            _ => glass::lay(c, sheet, radius, &self.pane),
+        }
         // A few px too many are a border or a rounding, no icon.
         let (left, right) = (self.scroll > 8., self.most() - self.scroll > 8.);
         let (l, w) = (if left { FADE.0 } else { 0. }, if right { FADE.0 } else { 0. });
@@ -173,8 +183,8 @@ impl Strip {
             let frame = cell.inset(r.icon / 32.);
             if i == r.at {
                 match &self.forced {
-                    Some(f) => c.stroke(frame, r.icon / 4., 3., f.highlight),
-                    None => c.fill(frame, r.icon / 4., if dark { Colour::WHITE.a(0.2) } else { Colour::BLACK.a(0.25) }),
+                    Some(f) => c.stroke(frame, r.icon * FRAME, 3., f.highlight),
+                    None => c.fill(frame, r.icon * FRAME, if dark { Colour::WHITE.a(0.2) } else { Colour::BLACK.a(0.25) }),
                 }
             }
             match self.icons.get(&a.target) {
@@ -186,7 +196,9 @@ impl Strip {
         if left { self.fade(c, sheet, port, true); }
         if right { self.fade(c, sheet, port, false); }
         c.restore();
-        self.name(c, sheet, port);
+        let word = self.word(c, sheet, port)?;
+        self.veil(c, sheet, word);
+        Some(word)
     }
     /// The end of the row where it goes on: the ground of the sheet comes back over the icons, more and more toward the edge.
     fn fade(&self, c: &mut Canvas, sheet: R, port: R, left: bool) {
@@ -202,15 +214,31 @@ impl Strip {
             }
         }
     }
-    /// In the middle under its icon, but never over the round corners of the sheet.
-    fn name(&self, c: &mut Canvas, sheet: R, port: R) {
-        let Some(a) = self.chosen() else { return };
+    /// Where the name stands: in the middle under its icon, but never over the round corners of the sheet.
+    fn word(&self, c: &Canvas, sheet: R, port: R) -> Option<R> {
+        let a = self.chosen()?;
         let (most, edge) = (sheet.w - sheet.h * ROUND, sheet.h * ROUND / 2.);
         let w = c.measure(&a.name, &NAME).min(most).round();
         let cell = self.cell(self.row.at);
         let x = (cell.x - sheet.x + (cell.w - w) / 2.).min(sheet.w - w - edge).max(edge);
+        Some(R::new(port.x + (x + 0.5).floor(), port.bottom(), w, 16.))
+    }
+    /// The glass is as clear as on the Mac, so a window behind it can end right under the name. Then it gets some shade (or light) of its own there,
+    /// only as much as it takes to read it.
+    fn veil(&self, c: &mut Canvas, sheet: R, word: R) {
+        let Some(g) = self.pane.glass.as_ref().filter(|_| self.forced.is_none()) else { return };
+        let n = |v: f32| (v * self.scale).max(0.) as u32;
+        let k = glass::veil(g, n(word.x - sheet.x - 1.), n(word.y - sheet.y - 1.), n(word.w + 2.), n(word.h + 2.), self.pane.dark());
+        if k <= 0. { return; }
+        // One in the other, so that its edge is soft; under the word itself lie all of them.
+        const PIECES: usize = 8;
+        let one = (if self.pane.dark() { Colour::BLACK } else { Colour::WHITE }).a(1. - (1. - k.min(0.99)).powf(1. / PIECES as f32));
+        for i in 0..PIECES { let out = 0.5 + i as f32 * 0.8; c.fill(word.inset(-out), 7. + out, one); }
+    }
+    fn name(&self, c: &mut Canvas, word: R) {
+        let Some(a) = self.chosen() else { return };
         let ink = self.forced.map_or(self.pane.ink(), |f| f.text);
-        c.text(&a.name, &NAME, R::new(port.x + (x + 0.5).floor(), port.bottom(), most, 16.), ink, Align::Left);
+        c.text(&a.name, &NAME, R { w: word.w + 1., ..word }, ink, Align::Left);
     }
 }
 
@@ -218,7 +246,9 @@ fn glaze(g: Option<&Ground>, sheet: R, scale: f32, wish: &Wish) -> Pane {
     // On the pixels on which it will lie, or its upper edge would be half there. (The page rounds to css px and squeezes.)
     let near = |v: f32| (v * scale + 0.5).floor() / scale;
     let (x, y) = (near(sheet.x), near(sheet.y));
-    glass::pane_at(g, R::new(x, y, near(sheet.right()) - x, near(sheet.bottom()) - y), sheet.h * ROUND, scale, &SORT, wish)
+    // The names stand between the round corners, in the 16 px under the icons.
+    let line = R::new(sheet.x + sheet.h * ROUND / 2., sheet.bottom() - UNDER, sheet.w - sheet.h * ROUND, 16.);
+    glass::clear_pane(g, R::new(x, y, near(sheet.right()) - x, near(sheet.bottom()) - y), line, sheet.h * ROUND, scale, wish)
 }
 /// `object-fit: contain`
 fn within(i: &Image, r: R) -> R {
@@ -267,8 +297,8 @@ impl Face for Drawn {
         let Some(at) = self.s.row.apps.iter().enumerate().position(|(i, p)| number_of((i, &p.target)) == id).filter(|_| self.s.row.open && a != Act::Menu) else { return true };
         self.s.choose(at);
         s.redraw();
-        let app = self.app.clone();
-        crate::background::aside(move || crate::switcher::pick(&app, at, a == Act::Press));
+        let (app, target) = (self.app.clone(), self.s.row.apps[at].target.clone());
+        crate::background::aside(move || crate::switcher::pick(&app, at, Some(&target), a == Act::Press));
         true
     }
     fn input(&mut self, i: Input, s: &Sheet<Msg>) {
@@ -277,8 +307,8 @@ impl Face for Drawn {
         if (was, scroll) != (self.s.row.at, self.s.scroll) { s.redraw(); }
         let Some((at, go)) = picked else { return };
         if at != was { if let Some(a) = self.s.chosen() { spoken::say(s.hwnd(), &a.name); } }
-        let app = self.app.clone();
-        crate::background::aside(move || crate::switcher::pick(&app, at, go));
+        let (app, target) = (self.app.clone(), self.s.chosen().map(|a| a.target.clone()));
+        crate::background::aside(move || crate::switcher::pick(&app, at, target.as_deref(), go));
     }
     fn told(&mut self, m: Msg, s: &Sheet<Msg>) {
         match m {
@@ -318,7 +348,8 @@ pub fn lay(app: &AppHandle, look: Rect, window: Rect, k: f64, row: &Row) -> Resu
     ready(app, k)?;
     let (wish, wide, scale) = (Wish::of(app), (window.w as f64 / k) as f32, k as f32);
     let sheet = row.sheet(wide);
-    let (_, g) = ground(app, "switcher", look, Rect { w: 0, h: 0, ..window }, window, k, &wish);
+    let g = if wish.skin == crate::settings::Skin::Solid { None } else { backdrop::take(app, "switcher", look, window, k).and_then(|g| Ground::soft_of(app, &g, 0., 0., SOFT)) };
+    backdrop::drop_shot(app, "switcher");
     let pane = glaze(g.as_ref(), sheet, scale, &wish);
     WINDOW.tell(Msg::Behind(Box::new(Behind { wide, scale, pane, ground: g, forced: Forced::now(), wish, sheet })));
     if let Some(s) = WINDOW.there() { s.place(window.x, window.y, window.w, window.h); }
@@ -454,6 +485,125 @@ mod tests {
         assert!(!seen(&s) && s.wide == wide, "warming up opens nothing");
     }
 
+    // ---------- over what a screen can show ----------
+    const GROUNDS: [&str; 4] = ["white", "dark", "colours", "mac"];
+    /// What lies behind a window of `w` x 233 and 48 around it, `k` pixels for one css px. "mac": drawn anew after what lay behind the switcher in a
+    /// picture of a Mac, of which 1 px is 1.1 css px; there the middle of the sheet is at 638.5 and its upper edge at 330.3.
+    fn scene(what: &str, w: f32, k: f32) -> Image {
+        let grey = |v: u8| Colour::rgb(v, v, v);
+        render(w + 96., 233. + 96., k, |c| {
+            let all = R::new(0., 0., w + 96., 329.);
+            match what {
+                "white" => c.fill(all, 0., Colour::WHITE),
+                "dark" => {
+                    c.fill(all, 0., Colour::rgb(22, 24, 29));
+                    for i in 0..18 { for j in 0..(w / 60.) as i32 { if (i * 7 + j * 5) % 3 > 0 { c.fill(R::new(20. + j as f32 * 60., 10. + i as f32 * 18., 48., 6.), 2., Colour::rgb(150, 160, 175)); } } }
+                }
+                "colours" => {
+                    c.gradient(all, 0., 115., &[(0., Colour::rgb(255, 196, 60)), (0.3, Colour::rgb(235, 60, 90)), (0.55, Colour::rgb(90, 40, 170)), (0.8, Colour::rgb(20, 150, 200)), (1., Colour::rgb(190, 240, 120))]);
+                    for i in 0..(w / 45.) as i32 { let r = 14. + (i * 37 % 40) as f32; c.fill(R::new(i as f32 * 47., (i * 83 % 260) as f32, 2. * r, 2. * r), r, [Colour::WHITE, Colour::rgb(20, 20, 30), Colour::rgb(40, 200, 90), Colour::rgb(250, 230, 80)][i as usize % 4].a(0.85)); }
+                }
+                _ => {
+                    let at = |l: f32, t: f32, r: f32, b: f32| R::new((l - 638.5) * 1.1 + w / 2. + 48., (t - 330.3) * 1.1 + 64., (r - l) * 1.1, (b - t) * 1.1);
+                    c.fill(all, 0., Colour::WHITE);
+                    c.fill(at(200., 200., 435., 700.), 0., grey(242));
+                    for (x, blue) in [(466., true), (618., false), (771., true), (923., true)] { for y in [311., 487.] {
+                        let (back, up, low) = if blue { ((96, 168, 216), (138, 203, 244), (104, 176, 220)) } else { ((70, 160, 66), (130, 208, 122), (92, 186, 84)) };
+                        let rgb = |c: (u8, u8, u8)| Colour::rgb(c.0, c.1, c.2);
+                        c.fill(at(x, y, x + 108., y + 60.), 6., rgb(back));
+                        c.fill(at(x + 4., y + 9., x + 104., y + 60.), 3., Colour::WHITE);
+                        c.gradient(at(x, y + 16., x + 108., y + 87.), 6., 180., &[(0., rgb(up)), (1., rgb(low))]);
+                        c.stroke(at(x + 31., y + 36., x + 77., y + 72.), 6., 3., rgb(back).a(0.7));
+                    } }
+                    c.fill(at(676., 426., 708., 433.), 2., grey(70)); // the name of a folder
+                    c.gradient(at(735., 411., 772., 726.), 0., 90., &[(0., Colour::BLACK.a(0.)), (1., Colour::BLACK.a(0.17))]);
+                    c.fill(at(772., 382., 1254., 726.), 10., Colour::rgb(44, 50, 61));
+                    c.fill(at(772., 382., 1254., 411.), 0., Colour::WHITE);
+                    for (x, of) in [(800., Colour::rgb(245, 180, 60)), (822., Colour::rgb(80, 200, 60))] { c.fill(at(x - 6., 391., x + 6., 403.), 6.6, of); }
+                    for (y, to) in [(421., 1048.), (434., 1005.)] { let mut x = 781.; while x < to { c.fill(at(x, y, x + 5., y + 8.), 1., grey(215)); x += 7.3; } }
+                }
+            }
+        })
+    }
+    /// The strip over it, with drawn tiles. As the app does it: the picture behind is half as large as the screen.
+    fn strip(names: &[&str], at: usize, wide: f32, behind: &Image, scale: f32, wish: Wish) -> Strip {
+        let much = ((wide - 60.) / (names.len() as f32 * 134. - 6. + 48.)).clamp(40. / 128., 1.);
+        let whole = |v: f32| (v * much * scale + 1e-4).floor() / scale;
+        let r = Row { icon: whole(128.), gap: whole(6.), side: whole(24.), over: whole(23.), ..row(names, at) };
+        let ground = Ground::soft_image(&behind.scaled(behind.w() / 2, behind.h() / 2), R::new(-48., -48., wide + 96., 329.), SOFT);
+        let mut s = Strip { wide, scale, wish, ground, ..Strip::new() };
+        s.told(r.clone());
+        for (i, a) in r.apps.iter().enumerate() {
+            let of = [(28, 28, 30), (70, 170, 250), (142, 142, 147), (245, 245, 247), (235, 80, 70), (60, 190, 90), (250, 170, 40)][i % 7];
+            s.icons.insert(a.target.clone(), Pic::There(render(r.icon, r.icon, scale, |c| {
+                let t = R::new(0., 0., r.icon, r.icon).inset(r.icon * (1. - TILE) / 2.);
+                c.fill(t, t.w * 0.225, Colour::rgb(of.0, of.1, of.2));
+                c.text(&a.name[..1], &Font::new(t.w * 0.5, 600), t, if i % 7 == 3 { Colour::rgb(40, 40, 50) } else { Colour::WHITE }, Align::Centre);
+            })));
+        }
+        s
+    }
+    const MANY: [&str; 24] = ["Terminal", "Finder", "Settings", "Word", "Spotify", "Revit", "Mail", "Calendar", "Notes", "Photos", "Figma", "Slack", "Excel", "Music", "Maps", "Zoom", "Paint", "Clock", "Weather", "Blender", "AutoCAD", "SketchUp", "Discord", "Teams"];
+    fn wide(n: usize) -> f32 { (n as f32 * 134. - 6. + 48. + 60.).min(1627. + 60.) }
+    fn like(dark: Option<bool>) -> Wish { Wish { dark, skin: crate::settings::Skin::Glass, usual: true, amount: 0.55 } }
+    /// The contrast of the name with what is under it: that of its worst fiftieth, and the median.
+    fn readable(s: &Strip) -> (f64, f64) {
+        let mut word = None;
+        let i = render(s.wide, 233., s.scale, |c| word = s.under(c));
+        let (w, ink) = (word.unwrap(), if s.pane.dark() { [255.; 3] } else { [21., 20., 26.] });
+        let n = |v: f32| (v * s.scale) as u32;
+        let mut all: Vec<f64> = (n(w.y)..n(w.bottom())).flat_map(|y| (n(w.x)..n(w.right())).map(move |x| (x, y))).map(|(x, y)| { let p = i.pixel(x, y); glass::contrast([p[0] as f64, p[1] as f64, p[2] as f64], ink) }).collect();
+        all.sort_by(f64::total_cmp);
+        (all[all.len() / 50], all[all.len() / 2])
+    }
+
+    #[test]
+    fn the_name_can_be_read_over_everything() {
+        for what in GROUNDS {
+            let behind = scene(what, wide(3), 1.5);
+            for dark in [Some(true), Some(false), None] {
+                for at in 0..3 {
+                    let s = strip(&["Terminal", "Finder", "System Settings"], at, wide(3), &behind, 1.5, like(dark));
+                    let (worst, usual) = readable(&s);
+                    println!("{what}, theme {dark:?}, {at}: glass {} {:.2}, worst {worst:.2}, usual {usual:.2}", if s.pane.dark() { "dark" } else { "light" }, s.pane.tint.alpha);
+                    assert!(worst >= 4.5, "{what} {dark:?} {at}: {worst}");
+                }
+            }
+        }
+    }
+
+    /// The glass as it was (soft, 27 css px) beside the one it is now, for a full row: the new one may not be slower.
+    #[test]
+    fn how_long_the_glass_takes() {
+        let (w, sheet) = (wide(12), R::new(30., 16., 1627., 173.));
+        let shot = scene("colours", w, 0.75);
+        let map = R::new(-48., -48., w + 96., 329.);
+        let best = |f: &dyn Fn()| (0..if cfg!(debug_assertions) { 3 } else { 15 }).map(|_| { let t = Instant::now(); f(); t.elapsed().as_secs_f64() * 1000. }).fold(f64::MAX, f64::min);
+        let was = best(&|| { glass::pane_at(Ground::from_image(&shot, map).as_ref(), sheet, 54., 1.5, &glass::Sort::default(), &like(Some(true))); });
+        let now = best(&|| { glaze(Ground::soft_image(&shot, map, SOFT).as_ref(), sheet, 1.5, &like(Some(true))); });
+        println!("the glass of 1627 x 173 at 1.5: {was:.1} ms with the old blur, {now:.1} ms now");
+        assert!(now < was * 1.5, "{now} instead of {was}"); // other programs run here too
+    }
+
+    /// SMALL: a folder for the pictures; `strip-<ground>-<theme>-<apps>.png`.
+    #[test]
+    #[ignore = "writes pictures"]
+    fn over_everything() {
+        let dir = std::env::var("SMALL").expect("SMALL");
+        for what in GROUNDS { for (theme, dark) in [("light", Some(false)), ("dark", Some(true))] { for n in [3, 8, 24] {
+            // That of the Mac: twice as large as its picture.
+            let k = if what == "mac" { 20. / 11. } else { 1.5 };
+            let behind = scene(what, wide(n), k);
+            let wish = Wish { amount: if what == "mac" { 0.5 } else { 0.55 }, ..like(dark) };
+            let s = strip(&MANY[..n], if n == 24 { 9 } else { 1 }, wide(n), &behind, k, wish);
+            let i = render(s.wide, 233., k, |c| s.draw(c));
+            let from = (48. * k).round() as u32;
+            let file = format!("{dir}/strip-{what}-{theme}-{n}.png");
+            behind.cut(from, from, i.w(), i.h()).save_png(&file).unwrap();
+            over(&file, &i, &file);
+        } } }
+    }
+
     /// SMALL: the folder with switcher.json and the pictures of shots.mjs in out/switcher. See NOTES.md of "small".
     #[test]
     #[ignore = "writes pictures"]
@@ -468,7 +618,8 @@ mod tests {
             let much = ((c.w - 60.) / (n as f32 * 134. - 6. + 48.)).clamp(40. / 128., 1.);
             let whole = |v: f32| (v * much * c.scale + 1e-4).floor() / c.scale;
             let mut row = Row { open: true, at, apps, icon: whole(128.), gap: whole(6.), side: whole(24.), over: whole(23.) };
-            let mut s = Strip { wide: c.w, scale: c.scale, forced: c.forced, wish: c.wish, ground: c.ground(&out, 0., 0.), ..Strip::new() };
+            let ground = std::fs::read(format!("{out}/{}-glass.png", c.name)).ok().and_then(|b| Image::decode(&b)).filter(|_| c.wish.skin != crate::settings::Skin::Solid).and_then(|i| Ground::soft_image(&i, R::new(-48., -48., c.w + 96., c.h + 96.), SOFT));
+            let mut s = Strip { wide: c.w, scale: c.scale, forced: c.forced, wish: c.wish, ground, ..Strip::new() };
             let t = Instant::now();
             s.told(row.clone());
             let told = t.elapsed();
