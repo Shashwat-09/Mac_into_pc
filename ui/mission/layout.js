@@ -113,6 +113,13 @@ export function layout(windows, area, screen, gap = 13) {
   return { scale: best.scale, slots: reading(best.slots) };
 }
 
+/** The same picture in a field that begins further down: every window stays in its column, and all shrink alike by what the height needs. */
+export function lower(slots, area) {
+  if (!slots.length) return slots;
+  const top = Math.min(...slots.map((s) => s.y)), high = Math.max(...slots.map((s) => s.y + s.h)) - top, k = Math.min(1, area.h / high), from = Math.max(area.y, Math.min(top, area.y + area.h - high * k));
+  return slots.map((s) => ({ hwnd: s.hwnd, x: s.x + s.w * (1 - k) / 2, y: from + (s.y - top) * k, w: s.w * k, h: s.h * k }));
+}
+
 /** From top to bottom and in a row from left to right, for Tab and for screen readers. */
 function reading(slots) {
   const left = [...slots].sort((a, b) => a.y - b.y), out = [];

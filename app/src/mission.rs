@@ -14,7 +14,7 @@ use desks::{Desk, Go};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
-    sync::{atomic::{AtomicIsize, AtomicU32, AtomicUsize, Ordering::SeqCst}, mpsc::{channel, RecvTimeoutError, Sender}, Mutex},
+    sync::{atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicUsize, Ordering::SeqCst}, mpsc::{channel, RecvTimeoutError, Sender}, Mutex},
     time::{Duration, Instant},
 };
 use tauri::{webview::NewWindowResponse, AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -51,13 +51,20 @@ const PAINTERS: usize = 2;
 const SAFE: &str = "This does nothing in a safe run.";
 
 // ---------- what comes next, without Windows ----------
-/// Css px of the screen. A minimised window has no picture and no size.
+/// Css px of the screen. Minimised windows are not among them: they are in the Dock.
 #[derive(Debug, Clone, Serialize, PartialEq)]
-struct Win { hwnd: i64, title: String, app_name: String, target: String, minimized: bool, x: f64, y: f64, w: f64, h: f64 }
+struct Win { hwnd: i64, title: String, app_name: String, target: String, x: f64, y: f64, w: f64, h: f64 }
 
 /// Css px of the screen. `hwnd` 0: the small picture of the desktop.
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
 struct Slot { hwnd: i64, x: f64, y: f64, w: f64, h: f64 }
+impl Slot {
+    /// None: that is no place. Never left out for being small: a window without a place stays as large as it is, over all others.
+    fn sane(self) -> Option<Slot> {
+        let real = [self.x, self.y, self.w, self.h].iter().all(|v| v.is_finite() && v.abs() < 1e5);
+        real.then_some(Slot { w: self.w.max(1.0), h: self.h.max(1.0), ..self })
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 enum Phase {
@@ -76,10 +83,14 @@ enum Say {
     /// Both windows are on the screen.
     Shown,
     Place(Vec<Slot>),
+    /// The pointer carries a window: it is here now.
+    Carry(Slot),
     /// The page has asked for something: it lives.
     Alive,
     Close(Option<i64>),
     Desk(Go),
+    /// A window has gone to another desktop: this is what lies on them now.
+    Desks(Vec<Desk>),
     /// Another program came to the front: it keeps the focus.
     Left,
     Gone(i64),
@@ -97,6 +108,8 @@ enum Act {
     /// Tell the page what there is.
     Tell,
     Place(Vec<Slot>),
+    Carry(Slot),
+    Desks(Vec<Desk>),
     Remove(i64),
     /// All back to their true places, this one above the others.
     Back(Option<i64>),
@@ -104,8 +117,6 @@ enum Act {
     Front(Option<i64>),
     /// Both windows away, at once.
     Off,
-    /// This one was minimised: let it come out of the dock.
-    Restore(i64),
     /// To another desktop, now that nothing of ours is in the way.
     Desk(Go),
     /// The page is dead: away with its window. The next opening makes a new one.
@@ -116,7 +127,6 @@ enum Act {
 struct Machine {
     phase: Phase,
     windows: Vec<Win>,
-    restore: Option<i64>,
     then: Option<Go>,
     until: Option<Instant>,
     /// This page has answered before.
@@ -125,15 +135,14 @@ struct Machine {
 impl Machine {
     fn enter(&mut self, phase: Phase, until: Option<Instant>) { (self.phase, self.until) = (phase, until); }
 
+    fn has(&self, hwnd: i64) -> bool { self.windows.iter().any(|w| w.hwnd == hwnd) }
+
     fn close(&mut self, hwnd: Option<i64>, focus: bool, now: Instant) -> Vec<Act> {
-        let chosen = hwnd.and_then(|h| self.windows.iter().find(|w| w.hwnd == h));
-        let small = chosen.filter(|w| w.minimized).map(|w| w.hwnd);
-        let top = chosen.filter(|w| !w.minimized).map(|w| w.hwnd);
-        self.restore = small;
+        let top = hwnd.filter(|&h| self.has(h));
         self.enter(Phase::Back, Some(now + WAY_BACK));
         let mut acts = vec![Act::Tell, Act::Back(top)];
         // Under the pictures, so nobody sees the windows change their order.
-        if focus && small.is_none() { acts.push(Act::Front(top)); }
+        if focus { acts.push(Act::Front(top)); }
         acts
     }
 
@@ -141,7 +150,6 @@ impl Machine {
         self.enter(Phase::Closed, None);
         self.windows.clear();
         let mut acts = vec![Act::Off];
-        acts.extend(self.restore.take().map(Act::Restore));
         acts.extend(self.then.take().map(Act::Desk));
         acts
     }
@@ -167,14 +175,13 @@ impl Machine {
                 vec![Act::Tell]
             }
             (Asked | Open, Say::Open(_)) => self.close(None, true, now), // the same key again
-            (Asked | Open, Say::Place(mut slots)) => {
-                slots.retain(|s| [s.x, s.y, s.w, s.h].iter().all(|v| v.is_finite() && v.abs() < 1e5));
-                // Never left out for being small: a window without a place stays as large as it is, over all others.
-                for s in &mut slots { (s.w, s.h) = (s.w.max(1.0), s.h.max(1.0)); }
-                slots.retain(|s| s.hwnd == thumbs::DESKTOP || self.windows.iter().any(|w| w.hwnd == s.hwnd && !w.minimized));
+            (Asked | Open, Say::Place(slots)) => {
+                let slots = slots.into_iter().filter_map(Slot::sane).filter(|s| s.hwnd == thumbs::DESKTOP || self.has(s.hwnd)).collect();
                 self.enter(Open, Some(now + LIFE));
                 vec![Act::Place(slots)]
             }
+            (Open, Say::Carry(slot)) => slot.sane().filter(|s| self.has(s.hwnd)).map(Act::Carry).into_iter().collect(),
+            (Open, Say::Desks(desks)) => vec![Act::Desks(desks), Act::Tell],
             (Open, Say::Alive) => {
                 self.until = Some(now + LIFE);
                 Vec::new()
@@ -186,7 +193,7 @@ impl Machine {
                 self.close(None, false, now)
             }
             (Asked | Open, Say::Left) => self.close(None, false, now),
-            (Asked | Open, Say::Gone(hwnd)) if self.windows.iter().any(|w| w.hwnd == hwnd) => {
+            (Asked | Open, Say::Gone(hwnd)) if self.has(hwnd) => {
                 self.windows.retain(|w| w.hwnd != hwnd);
                 vec![Act::Remove(hwnd), Act::Tell]
             }
@@ -206,7 +213,7 @@ impl Machine {
             }
             (Back, Say::Arrived | Say::Late { .. }) => self.off(),
             (Asked | Open | Back, Say::Broken) => {
-                (self.restore, self.then) = (None, None);
+                self.then = None;
                 let mut acts = self.off();
                 acts.push(Act::Tell);
                 acts
@@ -223,6 +230,10 @@ static WORKER: Mutex<Option<Sender<Msg>>> = Mutex::new(None);
 /// What the page was told last.
 static NOW: Mutex<Option<Value>> = Mutex::new(None);
 static MAKING: Mutex<()> = Mutex::new(());
+/// From the opening until the windows fly back.
+static ON: AtomicBool = AtomicBool::new(false);
+/// Is it on the screen? Then the dock shows also over a maximized window (mouse.rs).
+pub fn on_screen() -> bool { ON.load(SeqCst) }
 
 fn send(msg: Msg) -> bool { lock(&WORKER).as_ref().is_some_and(|tx| tx.send(msg).is_ok()) }
 fn closed() -> Value { serde_json::json!({ "open": false, "windows": [] }) }
@@ -260,17 +271,24 @@ impl Worker {
     fn act(&mut self, act: Act) -> Result<(), String> {
         let (monitor, k) = *lock(&self.app.state::<AppState>().monitor);
         match act {
-            Act::Show => return self.show(monitor, k),
+            Act::Show => {
+                self.show(monitor, k)?;
+                ON.store(true, SeqCst);
+            }
             Act::Tell => self.tell(monitor, k),
             Act::Place(slots) => if let Some(s) = &self.stage { s.place(slots.iter().map(|s| (s.hwnd, real(s, monitor, k))).collect()); },
+            Act::Carry(slot) => if let Some(s) = &self.stage { s.carry(slot.hwnd, real(&slot, monitor, k)); },
+            Act::Desks(desks) => self.desks = desks,
             Act::Remove(hwnd) => if let Some(s) = &self.stage { s.remove(hwnd); },
             Act::Back(top) => {
+                ON.store(false, SeqCst);
                 menu_bar_up(&self.app);
                 if let Some(s) = &self.stage { s.back(top); }
             }
             Act::Front(Some(hwnd)) => if !vt_win::focus_window(hwnd) { state::log("the window did not come to the front"); },
             Act::Front(None) => self.front_again(),
             Act::Off => {
+                ON.store(false, SeqCst);
                 if let Some(s) = &self.stage { s.hide(); }
                 // Hiding waits for the UI thread. Should that hang, the page must not stay on top and take the clicks.
                 cloak_page(true);
@@ -283,10 +301,6 @@ impl Worker {
                 let dead = self.app.get_webview_window(&label());
                 TURN.fetch_add(1, SeqCst); // the old name is only free once the window is really gone
                 if let Some(w) = dead { let _ = w.destroy(); }
-            }
-            Act::Restore(hwnd) => {
-                // Not on this thread: it takes a while.
-                crate::background::aside(move || { crate::genie::pour_out(hwnd); vt_win::focus_window(hwnd) });
             }
             Act::Desk(go) => {
                 crate::background::aside(move || if let Some(Err(e)) = guard(|| desks::go(go)) { state::log(&e); });
@@ -309,7 +323,7 @@ impl Worker {
         // Coming to the front has put it above everything. The dock stays above; the menu bar goes, as on the Mac: the strip has its place.
         if let Some(dock) = part(&self.app, "dock") { under(h, dock); }
         if let Some(menus) = part(&self.app, "menubar") { under(menus, h); }
-        let items = self.machine.windows.iter().filter(|w| !w.minimized).filter_map(|w| {
+        let items = self.machine.windows.iter().filter_map(|w| {
             Some(Item { hwnd: w.hwnd, at: thumbs::frame(w.hwnd)? })
         });
         let items = items.collect();
@@ -338,7 +352,7 @@ impl Worker {
         let before = HWND(self.before as _);
         let there = !before.is_invalid() && unsafe { IsWindowVisible(before) }.as_bool();
         if there && unsafe { SetForegroundWindow(before) }.as_bool() { return; }
-        if let Some(w) = self.machine.windows.iter().find(|w| !w.minimized) { vt_win::focus_window(w.hwnd); }
+        if let Some(w) = self.machine.windows.first() { vt_win::focus_window(w.hwnd); }
     }
 }
 
@@ -450,7 +464,7 @@ pub fn open(_app: &AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub async fn mission_open(app: AppHandle) -> Result<(), String> { run(move || open(&app)).await }
 /// { open: bool, windows: [{ hwnd, title, app_name, target, x, y, w, h }] } css px of the screen. Also sent as `mission-changed`.
-/// More for the page: `minimized` for each window, `turn` (one higher each time), `area` that is free, `screen`, and
+/// More for the page: `turn` (one higher each time), `area` that is free, `screen`, and
 /// `desks`: [{ id, name, now, windows: [{ hwnd, x, y, w, h }] }] from left to right (`windows` only of the others).
 #[tauri::command]
 pub async fn mission_state(_app: AppHandle) -> Result<Value, String> {
@@ -462,6 +476,26 @@ pub async fn mission_state(_app: AppHandle) -> Result<Value, String> {
 pub async fn mission_place(_app: AppHandle, slots: Value) -> Result<(), String> {
     let slots: Vec<Slot> = serde_json::from_value(slots).map_err(|e| state::plain(e.to_string(), "Those are not places for windows."))?;
     if send(Msg::Say(Say::Place(slots))) { Ok(()) } else { Err("Mission Control is not running.".into()) }
+}
+/// The pointer carries a window: { hwnd, x, y, w, h } css px. It stays there until `mission_place` names it again.
+#[tauri::command]
+pub async fn mission_drag(_app: AppHandle, slot: Value) -> Result<(), String> {
+    let slot: Slot = serde_json::from_value(slot).map_err(|e| state::plain(e.to_string(), "That is no place for a window."))?;
+    if send(Msg::Say(Say::Carry(slot))) { Ok(()) } else { Err("Mission Control is not running.".into()) }
+}
+/// Lays a window on the desktop `id` of `desks`. Windows lets a program do that with its own windows only: for all others this is an error.
+#[tauri::command]
+pub async fn mission_move(app: AppHandle, hwnd: i64, id: String) -> Result<(), String> {
+    if !lock(&NOW).as_ref().is_some_and(|n| told(n, hwnd)) { return Err("That window is no longer there.".into()); }
+    run(move || {
+        let st = app.state::<AppState>();
+        if st.safe { return Err(SAFE.into()); }
+        desks::carry(hwnd, &id)?;
+        let (monitor, k) = *lock(&st.monitor);
+        send(Msg::Say(Say::Desks(desks::read(monitor, k))));
+        Ok(())
+    })
+    .await
 }
 /// Ends it, and brings `hwnd` to the front when there is one.
 #[tauri::command]
@@ -543,7 +577,7 @@ fn own(label: &str) -> Option<(&'static str, bool)> {
 fn gather(app: &AppHandle) -> Vec<Win> {
     let (m, k) = *lock(&app.state::<AppState>().monitor);
     let mut found: Vec<Win> = vt_win::list_windows().into_iter()
-        .map(|w| Win { hwnd: w.hwnd, title: w.title, app_name: w.app_name, target: w.target, minimized: w.minimized, x: 0.0, y: 0.0, w: 0.0, h: 0.0 })
+        .map(|w| Win { hwnd: w.hwnd, title: w.title, app_name: w.app_name, target: w.target, x: 0.0, y: 0.0, w: 0.0, h: 0.0 })
         .collect();
     for (label, w) in app.webview_windows() {
         let Some((name, finder)) = own(&label) else { continue };
@@ -551,11 +585,10 @@ fn gather(app: &AppHandle) -> Vec<Win> {
         // The Finder and the settings are in the list of Windows already.
         if found.iter().any(|f| f.hwnd == h.0 as i64) { continue; }
         let target = if finder { "C:\\Windows\\explorer.exe".into() } else { std::env::current_exe().unwrap_or_default().to_string_lossy().into_owned() };
-        let minimized = w.is_minimized().unwrap_or(false);
-        found.push(Win { hwnd: h.0 as i64, title: w.title().unwrap_or_default(), app_name: name.into(), target, minimized, x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
+        found.push(Win { hwnd: h.0 as i64, title: w.title().unwrap_or_default(), app_name: name.into(), target, x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
     }
     found.retain_mut(|w| {
-        if w.minimized { return true; }
+        // A minimised one has no frame: it is in the Dock.
         let Some(r) = thumbs::frame(w.hwnd).filter(|_| thumbs::on_primary(w.hwnd)) else { return false };
         (w.x, w.y, w.w, w.h) = ((r.x - m.x) as f64 / k, (r.y - m.y) as f64 / k, r.w as f64 / k, r.h as f64 / k);
         true
@@ -653,13 +686,13 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 mod tests {
     use super::*;
 
-    fn win(hwnd: i64, minimized: bool) -> Win {
-        Win { hwnd, title: format!("Window {hwnd}"), app_name: "App".into(), target: "a.exe".into(), minimized, x: 0.0, y: 0.0, w: 100.0, h: 80.0 }
+    fn win(hwnd: i64) -> Win {
+        Win { hwnd, title: format!("Window {hwnd}"), app_name: "App".into(), target: "a.exe".into(), x: 0.0, y: 0.0, w: 100.0, h: 80.0 }
     }
     fn slot(hwnd: i64) -> Slot { Slot { hwnd, x: 10.0, y: 20.0, w: 30.0, h: 40.0 } }
     fn asked() -> (Machine, Instant) {
         let (mut m, now) = (Machine { known: true, ..Machine::default() }, Instant::now());
-        assert_eq!(m.say(Say::Open(vec![win(1, false), win(2, false), win(3, true)]), now), [Act::Show]);
+        assert_eq!(m.say(Say::Open(vec![win(1), win(2)]), now), [Act::Show]);
         assert_eq!(m.say(Say::Shown, now), [Act::Tell]);
         assert_eq!((m.phase, m.until), (Phase::Asked, Some(now + PATIENCE)));
         (m, now)
@@ -700,11 +733,17 @@ mod tests {
     }
 
     #[test]
-    fn a_minimised_window_comes_out_of_the_dock_afterwards() {
+    fn a_window_is_carried_only_while_it_is_open() {
         let (mut m, now) = opened();
-        assert_eq!(m.say(Say::Close(Some(3)), now), [Act::Tell, Act::Back(None)]);
-        assert_eq!(m.say(Say::Arrived, now), [Act::Off, Act::Restore(3)]);
-        assert_eq!(m.restore, None);
+        assert_eq!(m.say(Say::Carry(slot(2)), now), [Act::Carry(slot(2))]);
+        assert!(m.say(Say::Carry(slot(9)), now).is_empty() && m.say(Say::Carry(Slot { x: f64::NAN, ..slot(1) }), now).is_empty());
+        // It lies on another desktop now: Windows hides it, and the page hears what lies where.
+        assert_eq!(m.say(Say::Gone(2), now), [Act::Remove(2), Act::Tell]);
+        assert_eq!(m.say(Say::Desks(vec![]), now), [Act::Desks(vec![]), Act::Tell]);
+        m.say(Say::Close(None), now);
+        assert!(m.say(Say::Carry(slot(1)), now).is_empty() && m.say(Say::Desks(vec![]), now).is_empty());
+        let (mut m, now) = asked();
+        assert!(m.say(Say::Carry(slot(1)), now).is_empty(), "nothing has a place yet");
     }
 
     #[test]
@@ -765,7 +804,7 @@ mod tests {
         let (mut m, now) = asked();
         assert_eq!(m.say(Say::Late { ui: true }, now), [Act::Off, Act::Tell, Act::Front(None), Act::Bury], "and the next opening makes a new page");
         assert_eq!((m.phase, m.until), (Phase::Closed, None));
-        assert_eq!(m.say(Say::Open(vec![win(1, false)]), now), [Act::Show]);
+        assert_eq!(m.say(Say::Open(vec![win(1)]), now), [Act::Show]);
         let (mut m, now) = opened();
         m.say(Say::Close(None), now);
         assert_eq!(m.say(Say::Late { ui: true }, now), [Act::Off], "the stage does not answer, but the page is well");
@@ -790,7 +829,7 @@ mod tests {
     fn a_new_page_may_take_longer_than_one_that_has_answered() {
         let now = Instant::now();
         let time = |m: &mut Machine| {
-            m.say(Say::Open(vec![win(1, false)]), now);
+            m.say(Say::Open(vec![win(1)]), now);
             m.say(Say::Shown, now);
             m.until.map(|t| t - now)
         };
@@ -822,7 +861,7 @@ mod tests {
     #[test]
     fn the_patience_begins_when_the_window_is_there() {
         let (mut m, now) = (Machine::default(), Instant::now());
-        assert_eq!(m.say(Say::Open(vec![win(1, false)]), now), [Act::Show]);
+        assert_eq!(m.say(Say::Open(vec![win(1)]), now), [Act::Show]);
         assert_eq!((m.phase, m.until), (Phase::Asked, None));
         let made = now + Duration::from_secs(5);
         assert_eq!(m.say(Say::Shown, made), [Act::Tell]);
@@ -843,8 +882,8 @@ mod tests {
             assert!(m.say(Say::Broken, now).is_empty());
         }
         let (mut m, now) = opened();
-        m.say(Say::Close(Some(3)), now);
-        assert_eq!(m.say(Say::Broken, now), [Act::Off, Act::Tell], "nothing is restored behind a lock");
+        m.say(Say::Close(None), now);
+        assert_eq!(m.say(Say::Broken, now), [Act::Off, Act::Tell], "on the way back too");
     }
 
     #[test]

@@ -154,6 +154,18 @@ pub fn go(go: Go) -> Result<(), String> {
     Ok(())
 }
 
+/// Lays a window on another desktop. Windows lets a program do that with its own windows only.
+pub fn carry(hwnd: i64, id: &str) -> Result<(), String> {
+    let desk = ids(&binary("VirtualDesktopIDs")).into_iter().find(|g| format!("{g:?}") == id).ok_or("That desktop is no longer there.")?;
+    let ours = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
+    let done = (|| unsafe {
+        let manager: IVirtualDesktopManager = CoCreateInstance(&VirtualDesktopManager, None, CLSCTX_ALL)?;
+        manager.MoveWindowToDesktop(HWND(hwnd as _), &desk)
+    })();
+    if ours { unsafe { CoUninitialize() } }
+    done.map_err(|_| "Windows keeps that window on its desktop.".into())
+}
+
 /// How far it is from the desktop on the screen to this one. None: there is no such desktop.
 pub fn steps(desks: &[Desk], id: &str) -> Option<i32> {
     let (now, to) = (desks.iter().position(|d| d.now)?, desks.iter().position(|d| d.id == id)?);
@@ -197,6 +209,11 @@ mod tests {
         assert_eq!(combinations(Go::Steps(-2)), [[VK_LWIN, VK_CONTROL, VK_LEFT]; 2]);
         assert_eq!(combinations(Go::Steps(1)), [[VK_LWIN, VK_CONTROL, VK_RIGHT]]);
         assert!(combinations(Go::Steps(0)).is_empty() && combinations(Go::Steps(i32::MIN)).len() == MOST);
+    }
+
+    #[test]
+    fn a_window_goes_only_to_a_desktop_that_is_there() {
+        assert_eq!(carry(0, "x"), Err("That desktop is no longer there.".into()));
     }
 
     /// Only reads. What comes out depends on the PC.

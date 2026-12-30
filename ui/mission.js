@@ -3,23 +3,32 @@
 import { call, on, live, iconUrl, keepDressing, sharp, wallUrl, wallpaperUrl } from "./bridge.js";
 import { contrast } from "./glass.js";
 import { glyph } from "./icons.js";
-import { layout } from "./mission/layout.js";
+import { layout, lower } from "./mission/layout.js";
 
-const MOVE = 280;
-/** The strip: how high it is, the pictures in it, and the room from one to the next. */
-const STRIP = 170, HIGH = 90, MIDDLE = 97.5, NEXT = 32;
-/** Around the windows: at the sides, under the strip, above the dock. */
-const SIDE = 18, ABOVE = 30, BELOW = 14;
+/** The way in and out, and the way from one place to another in between: LENGTH and SHIFT in crates/vt-win/src/thumbs.rs. */
+const MOVE = 280, SHIFT = 230;
+/** The strip: how high it is with names only and with pictures (as STRIP in thumbs.rs), the pictures in it, and the room from one to the next. */
+const SLIM = 34, STRIP = 170, HIGH = 90, MIDDLE = 97.5, NEXT = 32;
+/** While there are only names the pictures wait so far above their place: nothing of them is seen. A name: its middle so far under its picture, and from one to the next. */
+const UP = 150, CALLED = 12, APART = 12;
+/** Around the windows: at the sides, under the strip (slim and high), above the dock. */
+const SIDE = 18, UNDERSLIM = 24, ABOVE = 30, BELOW = 14;
 /** The name of a window: so far over its lower edge it begins, so far under it it ends (mission.css), and the air to what comes below. */
 const OVER = 46, UNDER = 34, AIR = 4;
 
 /** The same rule as `corner` in crates/vt-win/src/thumbs.rs, which cuts the picture. */
 const corner = (w, h) => Math.min(10, Math.min(w, h) * .05);
+/** `ease` in thumbs.rs: frames and pictures run by the same clock and the same curve. */
+const ease = (t) => 1 - (1 - t) ** 3;
+const mix = (a, b, t) => a + (b - a) * t;
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---------- the page ----------
 const $ = (id) => document.getElementById(id);
-const stage = $("stage"), veil = $("veil"), desks = $("desks"), more = $("more"), shades = $("shades"), field = $("field"), low = $("low"), said = $("said");
+const stage = $("stage"), top = $("strip"), veil = $("veil"), desks = $("desks"), more = $("more"), shades = $("shades"), field = $("field"), said = $("said");
 let look = null, now = { open: false, windows: [] }, turn = 0, timer = 0, pulse = 0, chosen = null, typed = "", typedAt = 0;
+/** Where everything is at this moment, by window; 0 is the small live desktop. `grown`: 0 only names, 1 pictures. `wide`: which of the two it is to be. */
+let at = new Map(), grown = 0, wide = false, frame = 0, opened = 0, soon = 0, small = null;
 
 const send = async (name, args) => { try { await call(name, args); return true; } catch (e) { console.warn(name, e); return false; } };
 const close = (hwnd = null) => { if (now.open) send("mission_close", { hwnd }); };
@@ -37,73 +46,103 @@ function choose(e) {
 const button = (e) => e?.querySelector(".hit") ?? e;
 const focus = (e) => { if (!e) return; button(e).focus({ focusVisible: true }); choose(e.dataset.hwnd ? e : null); };
 
-/** `end`: here the dock begins, or the row of minimized windows. A name that would lie behind it moves up. */
-function card(w, s, end) {
-  const e = make("div", "win"), hit = make("button", "hit"), name = make("div", "name"), x = make("button", "x"), sign = make("i", "ic", glyph("close"));
+function card(w) {
+  const e = make("div", "win"), hit = make("button", "hit"), name = make("div", "name");
   e.dataset.hwnd = w.hwnd; e.dataset.app = (w.app_name || w.title).toLowerCase();
-  box(e, s);
-  hit.type = x.type = "button"; hit.setAttribute("aria-label", label(w));
-  name.style.top = `calc(100% - ${OVER + Math.max(0, s.y + s.h + UNDER + AIR - end)}px)`;
+  hit.type = "button"; hit.setAttribute("aria-label", label(w));
   name.setAttribute("aria-hidden", "true"); name.append(icon(w, 60), make("span", "tag", w.title || w.app_name));
-  // By keyboard: Delete. A second stop of Tab for each window would only be in the way.
-  x.tabIndex = -1; x.setAttribute("aria-label", `Close ${label(w)}`); x.title = "Close"; sign.setAttribute("aria-hidden", "true"); x.append(sign);
   hit.addEventListener("click", () => close(w.hwnd));
-  x.addEventListener("click", () => shut(w));
-  e.append(hit, name, x);
+  e.append(hit, name);
   return e;
 }
 const shut = (w) => send("window_action", { hwnd: w.hwnd, action: "close" }).then((ok) => { if (!ok) said.textContent = "That window did not close."; });
-function small(w) {
-  const e = make("button", "small");
-  e.type = "button"; e.dataset.hwnd = w.hwnd; e.dataset.app = (w.app_name || w.title).toLowerCase(); e.setAttribute("aria-label", `${label(w)}, minimized`);
-  e.append(icon(w, 44), make("span", "tag", w.title || w.app_name));
-  e.addEventListener("click", () => close(w.hwnd));
-  return e;
-}
 
 function show(state) {
   if ((state.turn ?? turn + 1) <= turn) return; // the event and the first question may both bring it
   turn = state.turn ?? turn + 1;
-  const was = now;
+  const first = !now.open;
   now = state;
   clearTimeout(timer); clearInterval(pulse);
   // The app takes a page that is silent for 3 s for dead, and closes it.
   if (state.open) pulse = setInterval(() => send("mission_state"), 1000);
   if (!state.open) {
-    if (!was.open) return;
-    stage.classList.add("gone"); stage.classList.remove("there");
-    // Empty before the window goes, or the next opening would flash this picture.
-    timer = setTimeout(empty, 130);
+    if (first) return;
+    cancelAnimationFrame(frame); letGo();
+    stage.classList.add("gone"); stage.classList.remove("there", "in");
+    // The strip goes up as long as the windows fly. Empty before the page's window goes, or the next opening would flash this picture.
+    timer = setTimeout(empty, still() ? 0 : MOVE + 10);
     return;
   }
-  const keep = was.open ? chosen?.dataset.hwnd : null;
-  stage.classList.remove("gone", "there");
-  stage.hidden = false;
-
-  const { area } = state, picture = strip(state);
-  const open = state.windows.filter((w) => !w.minimized), away = state.windows.filter((w) => w.minimized);
-  const most = Math.floor((area.w - 2 * SIDE + 14) / 58), row = away.length ? 44 + 20 : 0;
-  low.hidden = !away.length;
-  low.replaceChildren(...away.slice(0, most).map(small));
-  const end = area.y + area.h - (row ? 44 + 12 : 0);
-  low.style.cssText = `left:${area.x}px;width:${area.w}px;top:${end}px`;
-
-  const top = STRIP + ABOVE, free = { x: area.x + SIDE, y: top, w: area.w - 2 * SIDE, h: area.y + area.h - row - BELOW - top };
-  const { slots } = layout(open, free, state.screen), of = new Map(open.map((w) => [w.hwnd, w]));
+  const keep = first ? null : chosen?.dataset.hwnd, desk = [...desks.children].indexOf(document.activeElement);
+  if (first) { empty(); stage.hidden = false; opened = performance.now(); }
+  letGo();
   chosen = null;
-  field.replaceChildren(...slots.map((s) => card(of.get(s.hwnd), s, end)));
-  shades.replaceChildren(...slots.map((s) => { const i = make("i"); box(i, s); return i; }));
-  shades.style.clipPath = without(slots, { x: 0, y: STRIP, w: innerWidth, h: innerHeight - STRIP });
-  if (keep) choose(all().find((e) => e.dataset.hwnd === keep) ?? null);
-  if (!was.open) said.textContent = `Mission Control, ${open.length || "no"} ${open.length === 1 ? "window" : "windows"}`;
-  send("mission_place", { slots: [...slots, picture] }).then((ok) => { if (!ok) close(); });
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  timer = setTimeout(() => { stage.classList.add("there"); if (keep) focus(chosen); paint(turn); }, still ? 0 : MOVE - 60);
+  small = strip(state);
+  field.replaceChildren(...arrange(first ? 0 : SHIFT));
+  if (keep) choose([...field.children].find((e) => e.dataset.hwnd === keep) ?? null);
+  if (first) {
+    said.textContent = `Mission Control, ${state.windows.length || "no"} ${state.windows.length === 1 ? "window" : "windows"}`;
+    top.getBoundingClientRect(); // it begins above the screen
+    stage.classList.add("in");
+  }
+  const ready = () => { stage.classList.add("there"); if (keep) focus(chosen); else desks.children[desk]?.focus({ focusVisible: true }); paint(turn); };
+  if (stage.classList.contains("there")) ready(); else timer = setTimeout(ready, still() ? 0 : MOVE - 60);
 }
 function empty() {
-  stage.hidden = true; stage.classList.remove("gone", "there");
-  for (const e of [field, low, desks, shades]) e.replaceChildren(); choose(null); fresh.clear(); said.textContent = "";
+  stage.hidden = true; stage.classList.remove("gone", "there", "in");
+  for (const e of [field, desks, shades]) e.replaceChildren(); choose(null); fresh.clear(); said.textContent = "";
+  clearTimeout(soon); at = new Map(); grown = soon = 0; wide = false;
   document.activeElement?.blur?.();
+}
+
+// ---------- places and motion ----------
+/** Says where everything goes, and moves the frames there while the app moves the pictures. Gives the cards, in the order for Tab. */
+function arrange(length) {
+  const { area, screen, windows } = now, free = (y) => ({ x: area.x + SIDE, y, w: area.w - 2 * SIDE, h: area.y + area.h - BELOW - y });
+  // Both looks come from the same picture: no window changes its neighbours when the strip grows.
+  let { slots } = layout(windows, free(SLIM + UNDERSLIM), screen);
+  if (wide) slots = lower(slots, free(STRIP + ABOVE));
+  const old = new Map([...field.children].map((e) => [+e.dataset.hwnd, e])), of = new Map(windows.map((w) => [w.hwnd, w]));
+  const cards = slots.map((s) => old.get(s.hwnd) ?? card(of.get(s.hwnd)));
+  shades.replaceChildren(...slots.map(() => make("i")));
+  const to = [...slots, { ...small, y: small.y - (wide ? 0 : UP) }];
+  send("mission_place", { slots: to.filter((s) => s.hwnd !== held?.hwnd) }).then((ok) => { if (!ok) close(); });
+  const from = to.map((s) => at.get(s.hwnd) ?? s), was = grown, begin = performance.now();
+  cancelAnimationFrame(frame);
+  const step = () => {
+    const t = !length || still() ? 1 : Math.min(1, (performance.now() - begin) / length), k = ease(t);
+    grown = mix(was, +wide, k);
+    at = new Map(to.map((s, i) => [s.hwnd, s.hwnd === held?.hwnd ? at.get(s.hwnd) : { hwnd: s.hwnd, x: mix(from[i].x, s.x, k), y: mix(from[i].y, s.y, k), w: mix(from[i].w, s.w, k), h: mix(from[i].h, s.h, k) }]));
+    put(cards);
+    frame = t < 1 ? requestAnimationFrame(step) : 0;
+  };
+  step();
+  return cards;
+}
+/** Draws everything where it is now. */
+function put(cards = [...field.children]) {
+  const high = mix(SLIM, STRIP, grown), end = now.area.y + now.area.h, sharply = (v) => Math.round(v * devicePixelRatio) / devicePixelRatio;
+  const places = cards.map((e) => at.get(+e.dataset.hwnd));
+  cards.forEach((e, i) => {
+    const s = places[i];
+    box(e, s); box(shades.children[i], s);
+    // Behind the dock nobody could read it: there the name moves up.
+    e.querySelector(".name").style.top = `calc(100% - ${OVER + Math.max(0, s.y + s.h + UNDER + AIR - end)}px)`;
+  });
+  shades.style.clipPath = without(places, { x: 0, y: high, w: innerWidth, h: innerHeight - high });
+  veil.style.clipPath = without([at.get(0)], { x: 0, y: 0, w: innerWidth, h: high });
+  top.style.setProperty("--k", grown); top.style.setProperty("--high", `${high}px`);
+  desks.style.transform = `translateY(${UP * (grown - 1)}px)`;
+  for (const e of desks.children) { const n = e.lastChild; n.style.transform = `translate(${sharply(n.dx * (1 - grown))}px, ${sharply(n.dy * (1 - grown))}px)`; }
+  more.style.visibility = grown ? "" : "hidden"; // and so no key reaches it
+}
+/** The names become pictures, and stay so until Mission Control closes. */
+function grow() {
+  if (!now.open || wide) return;
+  const wait = opened + MOVE - performance.now(); // the windows are still on their way
+  if (wait > 0 && !still()) { soon ||= setTimeout(() => { soon = 0; grow(); }, wait); return; }
+  wide = true;
+  arrange(SHIFT);
 }
 
 // ---------- the strip with the desktops ----------
@@ -112,7 +151,7 @@ function without(places, whole) {
   const hole = ({ x, y, w, h }) => { const r = corner(w, h); return `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`; };
   return `path(evenodd, "M${whole.x} ${whole.y}h${whole.w}v${whole.h}h${-whole.w}z${places.map(hole).join("")}")`;
 }
-/** Builds it and says where the live picture of this desktop goes. */
+/** Builds it and says where the live picture of this desktop goes once the strip has grown. */
 function strip({ screen, windows, desks: list }) {
   list = list?.length ? list : [{ id: "", name: "Desktop 1", now: true, windows: [] }];
   const n = list.length, shape = screen.w / screen.h, w = Math.min(HIGH * shape, (screen.w - 2 * 60 - NEXT * (n - 1)) / n), h = w / shape;
@@ -124,7 +163,7 @@ function strip({ screen, windows, desks: list }) {
     // The live picture has round corners, a desktop has none: there the still picture fills them.
     if (d.now) { e.setAttribute("aria-current", "true"); g.style.clipPath = without([{ x: 0, y: 0, w, h }], { x: 0, y: 0, w, h }); }
     // The windows on it, where they really are, the front one last.
-    for (const m of (d.now ? windows.filter((x) => !x.minimized) : d.windows).toReversed()) {
+    for (const m of (d.now ? windows : d.windows).toReversed()) {
       const c = make("canvas"); c.dataset.hwnd = m.hwnd;
       c.style.cssText = `left:${m.x / screen.w * 100}%;top:${m.y / screen.h * 100}%;width:${m.w / screen.w * 100}%;height:${m.h / screen.h * 100}%`;
       if (pictures.has(m.hwnd)) draw(c, pictures.get(m.hwnd));
@@ -134,10 +173,16 @@ function strip({ screen, windows, desks: list }) {
     e.addEventListener("click", () => d.now ? close() : go(d.id));
     return e;
   }));
-  const at = places[Math.max(0, list.findIndex((d) => d.now))];
-  veil.style.clipPath = without([at], { x: 0, y: 0, w: screen.w, h: STRIP });
+  // Without pictures the names stand close together, in the middle of the slim strip.
+  const names = [...desks.children].map((e) => e.lastChild), wides = names.map((e) => e.offsetWidth);
+  let x = (screen.w - wides.reduce((a, b) => a + b, 0) - APART * (n - 1)) / 2;
+  names.forEach((e, i) => {
+    const s = places[i], own = (w - wides[i]) / 2;
+    e.style.left = `${own}px`; e.dx = x - s.x - own; e.dy = SLIM / 2 - (s.y + h + CALLED - UP);
+    x += wides[i] + APART;
+  });
   colour();
-  return at;
+  return places[Math.max(0, list.findIndex((d) => d.now))];
 }
 const go = (id) => { if (now.open) send("mission_desk", { id }).then((ok) => { if (!ok) said.textContent = "The desktop did not change."; }); };
 more.addEventListener("click", () => go(null));
@@ -193,23 +238,72 @@ async function colour() {
 }
 
 // ---------- pointer and keys ----------
-const all = () => [...field.children, ...low.children];
+const all = () => [...field.children];
 stage.addEventListener("pointermove", (e) => {
-  const over = e.target.closest?.(".win, .small") ?? null;
+  if (press) return carry(e);
+  if (e.clientY < SLIM && stage.classList.contains("there")) grow();
+  const over = e.target.closest?.(".win") ?? null;
   // A pointer that only rests on the ground does not take away what the keys have chosen.
   if (over ? over !== chosen : chosen && !chosen.contains(document.activeElement)) choose(over);
   if (over && !over.contains(document.activeElement)) document.activeElement?.blur?.();
 });
-stage.addEventListener("focusin", (e) => choose(e.target.closest(".win, .small")));
+stage.addEventListener("focusin", (e) => { choose(e.target.closest(".win")); if (top.contains(e.target)) grow(); });
 stage.addEventListener("click", (e) => { if (!e.target.closest("button")) close(); });
 addEventListener("contextmenu", (e) => e.preventDefault());
+
+/** A window under the pressed button, and the same once it is carried. `over`: the desktop below the pointer. */
+let press = null, held = null, over = null, passing = Promise.resolve(), told = null, carried = false;
+function letGo() {
+  held?.card.classList.remove("held"); held?.still.remove(); over?.classList.remove("over"); stage.classList.remove("carry");
+  press = held = over = told = null;
+}
+field.addEventListener("pointerdown", (e) => {
+  const card = e.target.closest(".win"), s = card && at.get(+card.dataset.hwnd);
+  if (s && !e.button) press = { hwnd: s.hwnd, card, x: e.clientX, y: e.clientY, fx: (e.clientX - s.x) / s.w, fy: (e.clientY - s.y) / s.h, w: s.w, h: s.h, id: e.pointerId };
+});
+/** The window follows the pointer; near the strip it gets as small as it is on the desktops there. */
+function carry(e) {
+  if (!held) {
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
+    held = press; carried = true;
+    held.card.querySelector(".hit").setPointerCapture(held.id);
+    held.card.classList.add("held"); stage.classList.add("carry"); choose(held.card);
+    // The live picture lies under the strip. Over it a still one stands in.
+    held.still = make("canvas", "still"); held.card.prepend(held.still);
+    if (pictures.has(held.hwnd)) draw(held.still, pictures.get(held.hwnd));
+  }
+  if (e.clientY < held.y - 6) grow();
+  const { hwnd, fx, fy } = held, real = now.windows.find((w) => w.hwnd === hwnd), tiny = small.w / now.screen.w, k = Math.max(0, Math.min(1, (e.clientY - STRIP) / 120));
+  const w = mix(real.w * tiny, held.w, k), h = mix(real.h * tiny, held.h, k), y = e.clientY - fy * h;
+  at.set(hwnd, { hwnd, x: e.clientX - fx * w, y, w, h });
+  held.still.hidden = y > mix(SLIM, STRIP, grown);
+  const below = wide ? [...desks.children].find((d) => { const r = d.getBoundingClientRect(); return e.clientX >= r.x - 8 && e.clientX <= r.right + 8 && e.clientY >= r.y - 8 && e.clientY <= r.bottom + 24; }) ?? null : null;
+  if (below !== over) { over?.classList.remove("over"); over = below; over?.classList.add("over"); }
+  if (!frame) put();
+  // One after the other: the app is told the newest place only.
+  if (!told) passing = (async () => { while (held && told !== at.get(held.hwnd)) { told = at.get(held.hwnd); await send("mission_drag", { slot: told }); } told = null; })();
+}
+function drop(kept) {
+  if (!held) { press = null; return; }
+  setTimeout(() => { carried = false; });
+  const { hwnd } = held, d = kept && over ? now.desks[[...desks.children].indexOf(over)] : null, mine = turn;
+  letGo();
+  passing.then(async () => {
+    if (d && !d.now) { if (await send("mission_move", { hwnd, id: d.id })) return; said.textContent = "Windows keeps that window on its desktop."; }
+    if (now.open && mine === turn) arrange(SHIFT);
+  });
+}
+stage.addEventListener("pointerup", () => drop(true));
+stage.addEventListener("pointercancel", () => drop(false));
+// The button that was let go after carrying is no click.
+stage.addEventListener("click", (e) => { if (carried) e.stopPropagation(); }, true);
 
 /** The next one in this direction: near along the way counts once, to the side twice. */
 function next(from, dx, dy) {
   const mid = (e) => { const r = button(e).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
   const [x, y] = mid(from);
   let best = null, least = Infinity;
-  for (const e of [...all(), ...desks.children, more]) {
+  for (const e of [...all(), ...desks.children, ...(wide ? [more] : [])]) {
     if (e === from) continue;
     const [ex, ey] = mid(e), along = (ex - x) * dx + (ey - y) * dy, aside = Math.abs((ex - x) * dy) + Math.abs((ey - y) * dx);
     const far = along + 2 * aside;
@@ -233,6 +327,7 @@ addEventListener("keydown", (e) => {
   if (!stage.classList.contains("there")) return;
   if (way) {
     e.preventDefault();
+    if (e.ctrlKey) { const l = now.desks ?? [], d = l[l.findIndex((x) => x.now) + way[0]]; if (way[0] && d && !e.repeat) go(d.id); return; }
     const from = chosen ?? document.activeElement?.closest?.(".desk, #more") ?? null;
     // The first key only shows where it begins: at the window that was in front.
     return focus(from ? next(from, ...way) : list.find((x) => x.dataset.hwnd === String(now.windows[0]?.hwnd)) ?? list[0]);

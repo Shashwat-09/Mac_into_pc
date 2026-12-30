@@ -81,6 +81,15 @@ impl Slide {
     }
 }
 
+/// Is the dock to be away? In Mission Control nothing lies over its place, so a maximized window does not count there.
+fn away(mode: DockHide, maximized: bool, mission: bool) -> bool {
+    match mode {
+        DockHide::Never => false,
+        DockHide::Maximized => maximized && !mission,
+        DockHide::Always => true,
+    }
+}
+
 /// Left, right and middle button, then Esc.
 const KEYS: [VIRTUAL_KEY; 4] = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_ESCAPE];
 
@@ -211,11 +220,7 @@ fn turn(app: &AppHandle, s: &mut Looks) -> u64 {
     let held = keys[0].down || keys[1].down;
     let on = |b: &Bar| takes(b, scale, cursor);
 
-    let wants_away = match mode {
-        DockHide::Never => false,
-        DockHide::Maximized => st.maximized.load(SeqCst),
-        DockHide::Always => true,
-    };
+    let wants_away = away(mode, st.maximized.load(SeqCst), crate::mission::on_screen());
     let at_edge = cursor.is_some_and(|(x, y)| within(&monitor, x, y) && y >= monitor.y + monitor.h - 2 && !native::corner::keeps(x, y));
     // An open menu, note or stack keeps the dock: "Undo" must not slide away while the mouse is still on its way to it.
     let popup = bars[1].hot.as_ref().is_some_and(|h| h.len() > 1);
@@ -315,6 +320,26 @@ mod tests {
         assert_eq!(s.step(at(1399), true, false, false), None);
         assert_eq!(s.step(at(1400), true, false, false), Some(false));
         assert_eq!(s.step(at(1500), false, false, false), Some(true), "the window is no longer maximized");
+    }
+
+    #[test]
+    fn in_mission_control_the_dock_shows_over_a_maximized_window() {
+        let t = Instant::now();
+        for (mode, maximized, shown) in [
+            (DockHide::Never, false, [true, true, true]), (DockHide::Never, true, [true, true, true]),
+            (DockHide::Maximized, false, [true, true, true]), (DockHide::Maximized, true, [false, true, false]),
+            (DockHide::Always, false, [false, false, false]), (DockHide::Always, true, [false, false, false]),
+        ] {
+            let mut s = Slide { shown: true, called: false, left: None };
+            // Before, during and after, a look of the mouse thread for each.
+            let seen = [false, true, false].map(|mission| { s.step(t, away(mode, maximized, mission), false, false); s.shown });
+            assert_eq!(seen, shown, "{mode:?}, maximized: {maximized}");
+        }
+        // The mouse is on the dock when Mission Control closes: it goes 400 ms after the mouse, as always.
+        let mut s = Slide { shown: true, called: false, left: None };
+        assert_eq!(s.step(t, away(DockHide::Maximized, true, false), false, true), None);
+        assert_eq!(s.step(t, true, false, false), None);
+        assert_eq!(s.step(t + Slide::STAY, true, false, false), Some(false));
     }
 
     #[test]
