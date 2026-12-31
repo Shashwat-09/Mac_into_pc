@@ -925,7 +925,12 @@ mod tests {
         let all = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let to = all.clone();
         SAID.lock().unwrap().clear();
-        (all, move |i| (to.lock().unwrap().push(i), SAID.lock().unwrap().push(i)).0)
+        // The same word twice in a row is no news: while Explorer ends, its list can still be there when its view is already gone.
+        (all, move |i| {
+            let mut all = to.lock().unwrap();
+            if all.last() != Some(&i) { all.push(i); }
+            SAID.lock().unwrap().push(i);
+        })
     }
 
     #[test]
