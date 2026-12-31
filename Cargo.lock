@@ -1696,7 +1696,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "mac_into_pc"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "image",
  "percent-encoding",
@@ -3562,7 +3562,7 @@ dependencies = [
 
 [[package]]
 name = "vt-draw"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "image",
  "windows",
@@ -3572,7 +3572,7 @@ dependencies = [
 
 [[package]]
 name = "vt-files"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "flate2",
  "image",
@@ -3582,7 +3582,7 @@ dependencies = [
 
 [[package]]
 name = "vt-search"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -3593,7 +3593,7 @@ dependencies = [
 
 [[package]]
 name = "vt-system"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64 0.22.1",
  "serde",
@@ -3603,7 +3603,7 @@ dependencies = [
 
 [[package]]
 name = "vt-win"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",

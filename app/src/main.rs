@@ -20,6 +20,7 @@ mod grid;
 mod hud;
 mod icons;
 mod island;
+mod large;
 mod lens;
 mod light;
 mod lights;
@@ -272,6 +273,7 @@ fn run(dir: PathBuf, safe: bool) {
             commands::launch,
             commands::reveal,
             commands::dock_items,
+            large::large_apps,
             commands::dock_pin,
             commands::dock_unpin,
             commands::dock_reorder,

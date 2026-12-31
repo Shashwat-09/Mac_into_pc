@@ -185,9 +185,10 @@ function appearance() {
     head("Windows"), group(flip("window_glass", "All-glass windows", "The desktop shines through the whole Finder and these settings, not only through their side.", { also: "liquid glass transparent finder" }))];
 }
 
+/** The icon of an app, for a row. */
+const image = (target) => { const i = el("img", { src: iconUrl(target, sharp(30)), alt: "", draggable: "false" }); i.style.width = i.style.height = sharp(30) / devicePixelRatio + "px"; i.onerror = () => { i.style.visibility = "hidden"; }; return i; };
 function icons() {
   const last = (path) => path.split(/[\\/!]/).filter(Boolean).pop() ?? path;
-  const image = (target) => { const i = el("img", { src: iconUrl(target, sharp(30)), alt: "", draggable: "false" }); i.style.width = i.style.height = sharp(30) / devicePixelRatio + "px"; i.onerror = () => { i.style.visibility = "hidden"; }; return i; };
   let apps = [], drawnAs = "";
   const box = popButton(() => portrait()), picture = el("span", { class: "app" }, box), which = row("App", "", picture);
   box.id = which.id + "c"; box.setAttribute("aria-labelledby", `${which.id} ${which.id}c`);
@@ -258,6 +259,8 @@ function dock() {
   const edit = deed("Edit Widgets\u2026", () => call("widgets_edit", { on: true, place: "desk" }), "The widgets cannot be edited right now. Try again.");
   const own = deedRow("Your widgets", "Add, move and remove them on the desktop.", edit, { also: "edit gallery arrange" });
   const style = pop("widget_style", "Widget style", "", [["auto", "Automatic"], ["color", "Full Color"], ["mono", "Monochrome"]], { also: "dim widgets colour tint" });
+  const which = deed("Choose Apps\u2026", async () => way.go("Full-Size Apps"), ""), large = deedRow("Apps in full size", "", which, { also: "maximize maximise full screen choose whatsapp chrome claude" });
+  drawn("open_large", (v) => { which.disabled = !v; large.node.classList.toggle("dim", !v); });
   drawn("desktop", (v) => { style.button.disabled = edit.disabled = !v; for (const r of [style, own]) r.node.classList.toggle("dim", !v); });
   return [head("Dock"), both,
     group(pop("dock_hide", "Automatically hide and show the Dock", "", [["never", "Never"], ["maximized", "For Maximized Windows"], ["always", "Always"]]),
@@ -266,11 +269,42 @@ function dock() {
       flip("hide_taskbar", "Hide the Windows taskbar", "It comes back when you switch this off or quit Mac_into_pc.")),
     head("Desktop"), group(flip("desktop_corner", "Show Desktop Corner", "A click in the lower right corner shows the desktop, the next one brings all back.", { also: "show desktop minimize all windows aside win d" }), flip("desktop", "Show items", "Mac icons in place of those of Windows, which are only hidden. No file is deleted.", { box: "On Desktop", also: "mac icons files hide" })),
     head("Widgets"), group(flip("widgets", "Show widgets", "Clock, calendar, weather and more, right on the wallpaper.", { box: "On Desktop", needs: ["desktop", "Widgets need the items on the desktop. Switch those on first."], also: "battery batteries reminders notes photos music now playing activity processor memory storage world currencies exchange rates files recent screen time usage shortcuts up next events" }), style, own),
-    head("Windows", "windows & animations"), group(flip("open_large", "Open apps in full size", "The first window of an app fills the screen when it opens. The green button makes it small again.", { also: "maximize maximise full screen fullscreen big large zoom start launch" }), flip("frames", "Mac look for windows", "Round corners, thin edges and plain title bars."), flip("lights", "Red, yellow and green buttons", "At the left of the title bar, to close, minimize and zoom.", { also: "close button traffic lights maximize" }),
+    head("Windows", "windows & animations"), group(flip("open_large", "Open some apps in full size", "Browsers, chats, Claude and the others you choose. The green button makes them small again.", { also: "maximize maximise full screen fullscreen big large zoom start launch" }), large, flip("frames", "Mac look for windows", "Round corners, thin edges and plain title bars."), flip("lights", "Red, yellow and green buttons", "At the left of the title bar, to close, minimize and zoom.", { also: "close button traffic lights maximize" }),
       flip("caps", "Title bars for Chrome, Spotify and others", "Programs that draw their own bar get a Mac one on top, with the buttons at the left.", { needs: ["lights", "Needs the red, yellow and green buttons. Switch them on first."], also: "close button traffic lights left strip browser" }),
       flip("glassy", "Glass in File Explorer", "Where it still opens: Control Panel, zip files, phones.", { also: "windows transparent blur see through" })),
     words("Games, full-screen windows and programs that run as administrator stay as they are. All of it goes back to normal when you switch it off or quit Mac_into_pc."),
     head("Mission Control"), group(flip("mission", "Mission Control", "Win + Tab shows all windows side by side."), flip("switcher", "App switcher", "Alt + Tab shows the open apps in a row."))];
+}
+
+// ---------- apps in full size ----------
+function largeApps() {
+  const list = el("div", { class: "wgroup changed" }), at = el("p", { class: "oops", role: "alert" });
+  let shows = [], had = "";
+  const own = () => now("large_apps") ?? {};
+  const put = () => { for (const { app, b } of shows) b.setAttribute("aria-checked", String(app.keys.map((k) => own()[k]).find((v) => v !== undefined) ?? app.usual)); };
+  news.large = async () => {
+    try {
+      const apps = await call("large_apps"), as = JSON.stringify([apps, sharp(30), devicePixelRatio]);
+      say(at, apps.length ? "" : "There is no app in the Dock and none is running.");
+      list.hidden = !apps.length;
+      if (as === had) return;   // a switch in it may have the keyboard
+      had = as;
+      shows = apps.map((app) => {
+        const b = el("button", { class: "switch", role: "switch", "aria-checked": "false" }), r = row(app.name, "", b);
+        r.node.firstChild.prepend(image(app.target));
+        b.addEventListener("click", () => {
+          const on = b.getAttribute("aria-checked") !== "true", all = { ...own(), ...Object.fromEntries(app.keys.map((k) => [k, on])) };
+          b.setAttribute("aria-checked", String(on));
+          save({ large_apps: all }, r.at);
+        });
+        return { app, b, node: r.node };
+      });
+      list.replaceChildren(...shows.map((s) => s.node));
+      put();
+    } catch (e) { say(at, why(e, "The apps could not be read.")); }
+  };
+  drawn("large_apps", put);
+  return [words("When you open an app that is switched on here, its first window fills the screen. All others keep their own size."), list, at, words("An app that is not in the list appears here while it is open.")];
 }
 
 // ---------- menu bar ----------
@@ -585,6 +619,7 @@ export const PAGES = [
   { name: "Login Items", sign: "login", colour: "var(--grey)", make: login, inside: "General" },
   { name: "Date & Time", sign: "date", colour: "var(--blue)", make: date, inside: "General" },
   { name: "Icons", sign: "grid", colour: "var(--purple)", make: icons, inside: "Appearance", asks: ["apps"] },
+  { name: "Full-Size Apps", sign: "grid", colour: "#0b0b0c", make: largeApps, inside: "Desktop & Dock", asks: ["large"] },
   { name: "Clock Options", sign: "clock", colour: "var(--grey)", make: () => [clock()], inside: "Menu Bar", sheet: true },
   { name: "Screen Saver", sign: "image", colour: "var(--cyan)", make: saver, inside: "Wallpaper", sheet: true, asks: ["saver"] },
 ];

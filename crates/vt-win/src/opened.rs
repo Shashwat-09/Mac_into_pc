@@ -1,9 +1,9 @@
-//! Apps open in full size: the first window of a program is maximised when it is in front for the first time. From then on its size is the
-//! matter of the user: nothing here ever looks at that window again. Dialogs, further windows of the same program, windows of a fixed size,
-//! small ones that float above all others and all that was open before stay as they are.
-use crate::{frames, sys, windows_list, Rect};
+//! Some apps open in full size: the first window of such a program is maximised when it is in front for the first time. From then on its size
+//! is the matter of the user: nothing here ever looks at that window again. Dialogs, further windows of the same program, windows of a fixed
+//! size, small ones that float above all others and all that was open before stay as they are.
+use crate::{frames, sys, windows_list, Rect, WindowInfo};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -16,6 +16,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
 enum Word { Came(i64), Front }
 /// The way to the thread, which is there only as long as this is on.
 static TELL: Mutex<Option<Sender<Word>>> = Mutex::new(None);
+
+/// Says of an app whether it is one of them. Without an answer none is.
+type Which = Box<dyn Fn(&WindowInfo) -> bool + Send + Sync>;
+static WHICH: OnceLock<Which> = OnceLock::new();
+/// Once, at the start. It is asked on the thread of this file.
+pub fn only(which: impl Fn(&WindowInfo) -> bool + Send + Sync + 'static) { let _ = WHICH.set(Box::new(which)); }
 
 /// May be called again and again. It hears of new windows only while a `watch::Watcher` runs.
 pub fn set(on: bool) {
@@ -38,6 +44,8 @@ fn say(w: Word) {
 const PATIENCE: Duration = Duration::from_secs(60);
 /// Nothing is in front: after this moment that is not only the change from one window to the next.
 const NOBODY: Duration = Duration::from_millis(300);
+/// After this time a window of which Windows does not say to which app it belongs stays as it is.
+const UNKNOWN: Duration = Duration::from_secs(5);
 const LOOK: Duration = Duration::from_millis(50);
 const CHECK: Duration = Duration::from_millis(150);
 /// A program that sets its own size right after it opened is told once more. After so many checks at which it answers and is still small.
@@ -45,7 +53,8 @@ const CALM: u8 = 3;
 const TIMES: u8 = 2;
 const CHECKS: u8 = 100;
 
-struct New { h: i64, from: Instant, due: Option<Instant>, times: u8, checks: u8, calm: u8 }
+/// known: it is one of the apps that open large.
+struct New { h: i64, known: bool, from: Instant, due: Option<Instant>, times: u8, checks: u8, calm: u8 }
 /// What can be seen of it at a step.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Seen {
@@ -61,7 +70,7 @@ struct Seen {
 #[derive(Debug, PartialEq)]
 enum Next { Wait, Enlarge, Done }
 impl New {
-    fn at(h: i64, now: Instant) -> New { New { h, from: now, due: Some(now + NOBODY), times: 0, checks: 0, calm: 0 } }
+    fn at(h: i64, now: Instant) -> New { New { h, known: false, from: now, due: Some(now + NOBODY), times: 0, checks: 0, calm: 0 } }
     fn step(&mut self, s: Seen, now: Instant) -> Next {
         if s.large || (self.times > 0 && s.held) { return Next::Done; }
         if self.times == 0 {
@@ -100,7 +109,12 @@ fn run(words: &Receiver<Word>) {
         all.retain_mut(|n| {
             let h = sys::hwnd(n.h);
             if !sys::is_window(h) { return false; }
-            match n.step(look(h, n.times > 0), Instant::now()) {
+            if !n.known {
+                match wanted(h) { Some(true) => n.known = true, None if n.from.elapsed() < UNKNOWN => {} _ => return false }
+            }
+            let mut seen = look(h, n.times > 0);
+            seen.ready &= n.known;
+            match n.step(seen, Instant::now()) {
                 Next::Wait => true,
                 Next::Enlarge => unsafe { let _ = ShowWindowAsync(h, SW_MAXIMIZE); true },
                 Next::Done => false,
@@ -109,6 +123,12 @@ fn run(words: &Receiver<Word>) {
     }
 }
 
+/// None: the frame of a Store app is there before the app in it is known.
+fn wanted(h: HWND) -> Option<bool> {
+    let w = windows_list::describe(h, None);
+    if w.exe.is_empty() && w.aumid.is_empty() { return None; }
+    Some(WHICH.get().is_some_and(|which| which(&w)))
+}
 /// A film in a corner of the screen, a small player: they are to be seen beside other windows.
 fn floats(h: HWND) -> bool {
     let style = unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) } as u32;

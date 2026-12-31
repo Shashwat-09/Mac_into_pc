@@ -772,9 +772,6 @@ pub fn open_finder(app: &AppHandle) -> Result<WebviewWindow, String> {
     (to.x, to.y) = (to.x + step, to.y + step);
     place(&w, to);
     unseen_until_drawn(&w);
-    // As other apps do it: only the first one, and its earlier place is kept for when it becomes small again.
-    let alone = app.webview_windows().keys().filter(|l| is_finder(l)).count() == 1;
-    if alone && crate::background::opens_large(app) { let _ = w.maximize(); }
     reveal(&w)?;
     Ok(w)
 }

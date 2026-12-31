@@ -282,7 +282,7 @@ fn framed_pid(frame: HWND) -> Option<u32> {
     (pid != 0 && pid != host).then_some(pid)
 }
 
-fn describe(h: HWND, front: Option<HWND>) -> WindowInfo {
+pub(crate) fn describe(h: HWND, front: Option<HWND>) -> WindowInfo {
     let _com = Com::enter(COINIT_MULTITHREADED);
     let title = title_of(h);
     let state = |title, exe, aumid, app_name, target| WindowInfo {

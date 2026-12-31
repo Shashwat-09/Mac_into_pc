@@ -108,6 +108,8 @@ fn screen(app: &AppHandle) {
 
 fn watch(app: &AppHandle) {
     let (tx, mut rx) = channel();
+    let of = app.clone();
+    vt_win::opened::only(move |w| crate::large::wants(&of, w));
     let listen = |tx: Sender<WinEvent>| match guard(|| vt_win::watch::start(move |e| { let _ = tx.send(e); })) {
         Some(Ok(w)) => Some(w),
         Some(Err(e)) => {
@@ -161,8 +163,8 @@ fn watch(app: &AppHandle) {
     }
 }
 
-/// Whether apps open in full size: not before Start, and nothing of the kind in safe mode.
-pub fn opens_large(app: &AppHandle) -> bool {
+/// Whether some apps open in full size: not before Start, and nothing of the kind in safe mode.
+fn opens_large(app: &AppHandle) -> bool {
     let st = app.state::<AppState>();
     let s = lock(&st.settings);
     !st.safe && s.welcomed && s.open_large

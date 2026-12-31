@@ -10,20 +10,20 @@ use windows::Win32::UI::Shell::*;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DockItem { pub id: String, pub name: String, pub target: String, pub kind: PinKind, pub pinned: bool, pub windows: Vec<WindowInfo> }
 
-const APPS: &str = "shell:appsfolder\\";
+pub(crate) const APPS: &str = "shell:appsfolder\\";
 /// Explorer is the Finder of this dock: first in the row, and there even when nobody pinned it.
 const EXPLORER: &str = "C:\\Windows\\explorer.exe";
 const FINDER: &str = "Finder";
 
 /// "chrome.exe" for "C:\\...\\Chrome.exe", None for anything that is not an exe path.
-fn exe_name(path: &str) -> Option<String> {
+pub(crate) fn exe_name(path: &str) -> Option<String> {
     let name = path.rsplit(['\\', '/']).next()?.to_lowercase();
     name.ends_with(".exe").then_some(name)
 }
 
-fn aumid(target: &str) -> Option<String> { target.to_lowercase().strip_prefix(APPS).map(str::to_string) }
+pub(crate) fn aumid(target: &str) -> Option<String> { target.to_lowercase().strip_prefix(APPS).map(str::to_string) }
 
-fn is_explorer(target: &str) -> bool { exe_name(target).as_deref() == Some("explorer.exe") || aumid(target).as_deref() == Some("microsoft.windows.explorer") }
+pub(crate) fn is_explorer(target: &str) -> bool { exe_name(target).as_deref() == Some("explorer.exe") || aumid(target).as_deref() == Some("microsoft.windows.explorer") }
 
 /// The pin a window belongs to: same target first, then same app id, then same exe file name.
 /// Our Finder and Explorer both stand under the Finder, whatever else is pinned.

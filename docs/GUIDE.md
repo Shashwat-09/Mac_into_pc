@@ -8,7 +8,7 @@ What every part does, what it changes on your PC and how to switch it off.
 - **Dock** at the bottom: Finder, Apps, your apps and folders, and the Trash. A window behind it shows through softly, as through real glass. Drop files on an app to open them with it, on a folder to move them there, or on the Trash.
 - **Finder**: our own file window with icons, list, columns and gallery. Folders from the Dock, Spotlight, the menus and "Show in Finder" open in it, and so do Win + E and folders that other programs open. Files open with their own programs. It has coloured tags, Get Info, and its own windows for copying and for files that are there already. File Explorer stays on the PC. The two side buttons of the mouse go back and forward, also in Settings.
 - **Open and Save**: when another program asks for a file or a folder, a panel like that of a Mac comes in place of the window of Windows. The "…" beside Cancel brings the window of Windows back, with name and folder. Programs that run as administrator, the old window with the tree of folders, and programs that draw a page of their own for it, such as Office, keep theirs.
-- **Full size**: the first window of an app fills the screen when it opens. The green button, or a double click on the title bar, makes it small again, and it stays as you leave it until you open the app the next time. Further windows of the same app, dialogs, windows of a fixed size and small ones that float above the others open as they are. Programs that run as administrator cannot be changed.
+- **Full size**: apps for the whole screen, such as Chrome and other browsers, WhatsApp, Claude, editors and Office, fill it when their first window opens. All others, and the Finder, open in their own size. You choose which: Settings, Desktop & Dock, Choose Apps. The green button, or a double click on the title bar, makes a window small again, and it stays as you leave it until you open the app the next time. Further windows of the same app, dialogs, windows of a fixed size and small ones that float above the others open as they are. Programs that run as administrator cannot be changed.
 - **Show Desktop**: click the lower right corner of the screen, or press Win + D. The next click brings every window back as it was. Our bars, the Dynamic Island and the helper windows of other programs stay where they are, also with the Win + D of Windows. While the Dock is away the corner is only a small square.
 - **Spotlight**: finds apps, files and settings, and works out sums, units and currencies.
 - **Apps**: all your apps, in a window as on the Mac. Settings, Spotlight, Apps has the full screen as the other choice.
@@ -52,7 +52,7 @@ Nothing changes before you press Start on the welcome sheet. Each part has its o
 | Win + E and folders opened by other programs come in the Finder. It needs the switch before | Finder, Finder instead of File Explorer |
 | Open and Save windows of other programs look like those of a Mac | Finder, Mac windows for Open and Save |
 | The lower right corner shows the desktop | Desktop & Dock, Show Desktop Corner |
-| Apps open in full size | Desktop & Dock, Open apps in full size |
+| Some apps open in full size | Desktop & Dock, Open some apps in full size and Choose Apps |
 | Space shows the selected file | Finder, Quick Look with Space in File Explorer |
 | The volume keys show the Mac sheet in place of that of Windows | Sound, Volume keys show the Mac sheet |
 | New notifications show as Mac banners | Notifications, Banners |
