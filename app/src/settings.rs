@@ -148,6 +148,8 @@ pub struct Settings {
     pub desktop_corner: bool,
     /// Our panels in place of the windows for Open, Save and choosing a folder in other programs.
     pub open_save_mac: bool,
+    /// The first window of an app is large when it opens.
+    pub open_large: bool,
     pub pins: Vec<Pin>,
 }
 
@@ -170,7 +172,7 @@ impl Default for Settings {
             finder: true, finder_view: FinderView::Icons, finder_hidden: false, frames: true, cursor: true, wallpaper: String::new(), wallpaper_battery: false,
             saver_minutes: 10, saver_lock: false, saver_scene: "wallpaper".into(),
             lock_live: true, lock_here: false, lock_music: true, lock_notes: true, wallpaper_rest: false, mission: true, switcher: true,
-            caps: true, folders: true, desktop: true, widgets: true, widget_style: WidgetStyle::Auto, hud: true, glassy: true, glass_amount: 50, window_glass: false, controls: Vec::new(), desktop_corner: true, open_save_mac: true,
+            caps: true, folders: true, desktop: true, widgets: true, widget_style: WidgetStyle::Auto, hud: true, glassy: true, glass_amount: 50, window_glass: false, controls: Vec::new(), desktop_corner: true, open_save_mac: true, open_large: true,
             pins: Vec::new(),
         }
     }
@@ -263,6 +265,7 @@ impl Settings {
             }
             "desktop_corner" => self.desktop_corner = read(key, v)?,
             "open_save_mac" => self.open_save_mac = read(key, v)?,
+            "open_large" => self.open_large = read(key, v)?,
             "pins" => {
                 let pins: Vec<Pin> = read(key, v)?;
                 let mut seen = std::collections::HashSet::new();
@@ -623,7 +626,7 @@ mod tests {
             "finder": true, "finder_view": "icons", "finder_hidden": false, "frames": true, "cursor": true, "wallpaper": "", "wallpaper_battery": false,
             "saver_minutes": 10, "saver_lock": false, "saver_scene": "wallpaper", "lock_live": true, "lock_here": false, "lock_music": true, "lock_notes": true,
             "wallpaper_rest": false, "mission": true, "switcher": true,
-            "caps": true, "folders": true, "desktop": true, "widgets": true, "widget_style": "auto", "hud": true, "glassy": true, "glass_amount": 50, "window_glass": false, "controls": [], "desktop_corner": true, "open_save_mac": true }));
+            "caps": true, "folders": true, "desktop": true, "widgets": true, "widget_style": "auto", "hud": true, "glassy": true, "glass_amount": 50, "window_glass": false, "controls": [], "desktop_corner": true, "open_save_mac": true, "open_large": true }));
     }
 
     #[test]

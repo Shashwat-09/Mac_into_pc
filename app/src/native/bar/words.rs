@@ -66,10 +66,16 @@ impl Sky {
 }
 
 // ---------- signs and hints ----------
-pub fn waves(w: &Wifi) -> &'static str {
+/// The sign of the network, and whether it is faint. A cable comes first, as in Windows: what goes through the air is not used then.
+/// Faint waves: Wi-Fi is on and not connected to anything.
+pub fn link(w: &Wifi, cable: Option<bool>) -> (&'static str, bool) { if cable == Some(true) { ("ethernet", false) } else { (waves(w), idle(w)) } }
+pub fn linked(w: &Wifi, cable: Option<bool>) -> String { if cable == Some(true) { "Ethernet, connected".into() } else { wifi(w) } }
+/// Windows may keep the name to itself, but then it still tells how strong the signal is.
+fn idle(w: &Wifi) -> bool { w.on && w.ssid.is_none() && w.signal.is_none() }
+fn waves(w: &Wifi) -> &'static str {
     match w.signal.unwrap_or(100) { _ if !w.on => "wifioff", ..=24 => "wifi1", 25..=49 => "wifi2", 50..=74 => "wifi3", _ => "wifi" }
 }
-pub fn wifi(w: &Wifi) -> String { if w.on { format!("Wi-Fi, {}", w.ssid.as_deref().unwrap_or("on")) } else { "Wi-Fi off".into() } }
+fn wifi(w: &Wifi) -> String { if idle(w) { "Wi-Fi, not connected".into() } else if w.on { format!("Wi-Fi, {}", w.ssid.as_deref().unwrap_or("on")) } else { "Wi-Fi off".into() } }
 pub fn battery(b: &Battery) -> String { format!("Battery {}%{}", b.percent, if b.charging { ", charging" } else { "" }) }
 pub fn media(m: &Media) -> String {
     let what: Vec<&str> = [m.title.as_str(), &m.artist].into_iter().filter(|s| !s.is_empty()).collect();
@@ -120,6 +126,11 @@ mod tests {
         let w = |on, signal| Wifi { available: true, on, ssid: Some("Home".into()), signal };
         assert_eq!([w(false, Some(90)), w(true, Some(24)), w(true, Some(25)), w(true, Some(74)), w(true, Some(75)), w(true, None)].map(|w| waves(&w)), ["wifioff", "wifi1", "wifi2", "wifi3", "wifi", "wifi"]);
         assert_eq!((wifi(&w(true, None)), wifi(&w(false, None))), ("Wi-Fi, Home".into(), "Wi-Fi off".into()));
+        let nowhere = Wifi { ssid: None, ..w(true, None) };
+        assert_eq!([(&nowhere, None), (&nowhere, Some(false)), (&nowhere, Some(true)), (&w(true, Some(30)), Some(true)), (&w(false, None), Some(false))].map(|(w, c)| (link(w, c), linked(w, c))), [
+            (("wifi", true), "Wi-Fi, not connected".to_string()), (("wifi", true), "Wi-Fi, not connected".into()), (("ethernet", false), "Ethernet, connected".into()),
+            (("ethernet", false), "Ethernet, connected".into()), (("wifioff", false), "Wi-Fi off".into())]);
+        assert_eq!(wifi(&Wifi { ssid: None, ..w(true, Some(60)) }), "Wi-Fi, on", "connected, and the name is kept private");
         let m = Media { title: "Night Drive".into(), artist: "The Long Weekend".into(), app: "Spotify".into(), playing: true, ..Media::default() };
         assert_eq!((media(&m), media(&Media { title: String::new(), artist: String::new(), playing: false, ..m })), ("Playing: Night Drive, The Long Weekend".into(), "Paused: Spotify".into()));
         assert_eq!((why("No.", "x"), why(" ", "x"), why(&"a".repeat(91), "x")), ("No.".into(), "x".into(), "x".into()));

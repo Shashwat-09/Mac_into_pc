@@ -1,4 +1,4 @@
-//! The sheet under the Wi-Fi sign: the switch, the networks in reach, and the ways to the settings of Windows. A click on a network that Windows knows
+//! The sheet under the Wi-Fi sign: the switch, whether a cable is connected, the networks in reach, and the ways to the settings of Windows. A click on a network that Windows knows
 //! connects with its saved profile; for any other one the list of Windows itself opens, where the password is typed: we never ask for one.
 //! All calls to the Wi-Fi service are on the thread of `network::Watch`, which is there only as long as this sheet.
 use super::slip::{self, dress, Dress, End, FADE, LOOK, ROOM, SMALL};
@@ -58,10 +58,10 @@ const REFUSED: &str = "Windows shows networks only when Location is on.";
 
 /// What can be pressed. A network by the number of its name: the rows may change places between press and release.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Spot { Switch, Net(u64), Place, More }
-/// What stands between the two hairlines.
+enum Spot { Switch, Cable, Net(u64), Place, More }
+/// What stands between the two hairlines. Cable: whether it is connected.
 #[derive(Clone, Debug, PartialEq)]
-enum Bit { Head(&'static str), Net(usize), Grey(&'static str), Place }
+enum Bit { Cable(bool), Head(&'static str), Net(usize), Grey(&'static str), Place }
 /// bits: with their place from the upper edge of the list, which is `tall` as a whole and seen through `list`. css px from the corner of the sheet.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Plan { h: f32, list: R, tall: f32, bits: Vec<(Bit, f32, f32)>, more: R }
@@ -70,7 +70,7 @@ fn plan(a: &Around, on: bool, looking: bool, most: f32) -> Plan {
     // The connected one and those with a profile come first.
     let known = a.nets.iter().filter(|n| n.known || n.connected).count();
     let others = a.nets.len() - known;
-    let mut all: Vec<(Bit, f32)> = vec![];
+    let mut all: Vec<(Bit, f32)> = a.ethernet.map(|c| (Bit::Cable(c), ROW)).into_iter().collect();
     match a.state {
         Reach::None => all.push((Bit::Grey(NO_HARDWARE), LINE)),
         Reach::Stopped => all.push((Bit::Grey(STOPPED), LINE)),
@@ -104,7 +104,7 @@ pub fn lay(app: &AppHandle, turn: u32, corner: (i32, i32)) -> Laid {
     let p = |v: f32| px(v as f64, k);
     let most = (((m.y + m.h - corner.1) as f64 / k) as f32 - 20.).max(200.);
     // As high as it can become with one known network: a longer list looks a little past the picture, which then goes on as at its edge.
-    let high = most.min(PAD + TOP + 2. * RULE + 2. * HEAD + ROW * (MOST + 3) as f32 + LINE + PAD);
+    let high = most.min(PAD + TOP + 2. * RULE + 2. * HEAD + ROW * (MOST + 4) as f32 + LINE + PAD);
     let (w, edge, more) = (p(WIDE), px(5., k), px(LOOK, k));
     let (x, y) = (corner.0.min(m.x + m.w - w - edge).max(m.x + edge), corner.1);
     let (left, top) = ((x - more).max(m.x), (y - more).max(m.y));
@@ -166,7 +166,7 @@ impl Air {
     // ---------- where things are: css px from the corner of the sheet ----------
     fn number(n: &Net) -> u64 { number_of(("net", &n.name)) }
     fn net(&self, id: u64) -> Option<&Net> { self.around().nets.iter().find(|n| Air::number(n) == id) }
-    fn spot_of(&self, b: &Bit) -> Option<Spot> { match b { Bit::Net(i) => Some(Spot::Net(Air::number(self.around().nets.get(*i)?))), Bit::Place => Some(Spot::Place), _ => None } }
+    fn spot_of(&self, b: &Bit) -> Option<Spot> { match b { Bit::Net(i) => Some(Spot::Net(Air::number(self.around().nets.get(*i)?))), Bit::Cable(_) => Some(Spot::Cable), Bit::Place => Some(Spot::Place), _ => None } }
     /// Everything that can be pressed, from above. What is scrolled away has its place there, outside of the list.
     fn spots(&self) -> Vec<(Spot, R)> {
         let l = self.plan.list;
@@ -200,6 +200,7 @@ impl Air {
                 let r = R::new(p.list.x, p.list.y + y - self.scroll, p.list.w, *h);
                 if !r.meets(&p.list) { continue; }
                 match b {
+                    Bit::Cable(on) => self.cable(c, *on, r, &font, &d),
                     Bit::Head(t) => { c.text(t, &GROUP, R::new(16., r.y + 5., r.w - 22., 14.), d.quiet, Align::Left); }
                     Bit::Grey(t) => { c.lines(t, &font.line(16.), R::new(16., r.y + 4., WIDE - 32., r.h - 8.), d.quiet, Align::Left, 2); }
                     Bit::Place => self.words(c, "Location Settings\u{2026}", Spot::Place, r, &font, &d),
@@ -234,11 +235,23 @@ impl Air {
         let ink = self.mark(c, s, r).unwrap_or(d.ink);
         c.text(t, font, R::new(16., r.y + 4., r.w - 22., 16.), ink, Align::Left);
     }
+    /// The disc of a row, full when it is connected, and what its sign needs: the middle and the ink.
+    fn disc(&self, c: &mut Canvas, on: bool, lit: Option<Colour>, r: R, d: &Dress) -> (f32, f32, Colour) {
+        let (x, y) = (r.x + 10. + 13., r.y + r.h / 2.);
+        let (disc, sign) = match (on, lit) { (true, None) => (self.l.lit, Colour::WHITE), (true, _) => (Colour::WHITE, self.l.lit), (_, None) => (d.track, d.ink), (_, Some(w)) => (w.a(0.24), w) };
+        c.circle(x, y, 13., disc);
+        (x, y, sign)
+    }
+    fn cable(&self, c: &mut Canvas, on: bool, r: R, font: &Font, d: &Dress) {
+        let lit = self.mark(c, Spot::Cable, r);
+        let (x, y, sign) = self.disc(c, on, lit, r, d);
+        c.symbol("ethernet", 16., x, y, sign);
+        c.text("Ethernet", font, R::new(r.x + 44., r.y, 120., r.h), lit.unwrap_or(d.ink), Align::Left);
+        c.text(if on { "Connected" } else { "Not Connected" }, &SMALL, R::new(WIDE - 16. - 110., r.y, 110., r.h), lit.unwrap_or(d.quiet), Align::Right);
+    }
     fn row(&self, c: &mut Canvas, n: &Net, r: R, font: &Font, d: &Dress) {
         let lit = self.mark(c, Spot::Net(Air::number(n)), r);
-        let (x, y) = (r.x + 10. + 13., r.y + r.h / 2.);
-        let (disc, sign) = match (n.connected, lit) { (true, None) => (self.l.lit, Colour::WHITE), (true, _) => (Colour::WHITE, self.l.lit), (_, None) => (d.track, d.ink), (_, Some(w)) => (w.a(0.24), w) };
-        c.circle(x, y, 13., disc);
+        let (x, y, sign) = self.disc(c, n.connected, lit, r, d);
         // The waves that are missing stay faint.
         if n.bars < 4 { c.symbol("wifi", 15., x, y, sign.a(0.3)); }
         c.symbol(fan(n.bars), 15., x, y, sign);
@@ -271,6 +284,7 @@ impl Air {
         match p {
             Spot::Switch => Do::Flip(!self.on()),
             Spot::More => open("ms-settings:network-wifi", "Wi-Fi Settings could not open."),
+            Spot::Cable => open("ms-settings:network-ethernet", "Ethernet Settings could not open."),
             Spot::Place => open("ms-settings:privacy-location", "Location Settings could not open."),
             Spot::Net(id) => match self.net(id) {
                 // On the Mac a click here disconnects. That happens too easily by accident.
@@ -326,7 +340,7 @@ impl Air {
         let i = match (i, by) { (_, i32::MIN) => 0, (_, i32::MAX) => n - 1, (None, 1..) => 0, (None, _) => n - 1, (Some(i), _) => (i as i32 + by).rem_euclid(n) } as usize;
         (self.hot, self.keys) = (Some(all[i].0), true);
         let (r, l) = (all[i].1, self.plan.list);
-        if matches!(all[i].0, Spot::Net(_) | Spot::Place) {
+        if matches!(all[i].0, Spot::Cable | Spot::Net(_) | Spot::Place) {
             // The head over the first row comes along.
             let top = r.y - l.y - if self.plan.bits.iter().any(|b| matches!(b.0, Bit::Head(_)) && (b.1 + b.2 - self.scroll - (r.y - l.y)).abs() < 0.5) { HEAD } else { 0. };
             if top < 0. { self.roll(top); } else if r.bottom() > l.bottom() { self.roll(r.bottom() - l.bottom()); }
@@ -362,6 +376,7 @@ impl Face for Air {
             let r = R::new(l.x, l.y + y - self.scroll, l.w, *h).cut(&l);
             match (b, self.spot_of(b)) {
                 (Bit::Net(i), Some(s)) => { let net = &self.around().nets[*i]; out.push(n(s, r, Role::Button, self.said(net)).press(!net.connected)); }
+                (Bit::Cable(on), Some(s)) => out.push(n(s, r, Role::Button, format!("Ethernet, {}connected", if *on { "" } else { "not " }))),
                 (Bit::Place, Some(s)) => out.push(n(s, r, Role::Button, "Location Settings\u{2026}".into())),
                 (Bit::Head(t) | Bit::Grey(t), _) => out.push(Name::new(number_of(t), Role::Text, r.moved(at.x, at.y), *t)),
                 _ => {}

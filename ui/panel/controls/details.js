@@ -28,13 +28,20 @@ export const details = {
       return el("button", { class: "row more-row net-row", "data-net": n.name, "aria-label": said, title: n.name, "aria-disabled": n.connected && "true", onclick: (e) => n.connected ? null : n.known ? join(n) : windows(e) },
         el("span", { class: "round s fan" + (n.connected ? " on" : "") }, ...(n.bars < 4 ? [ic("wifi")] : []), ic(["wifi1", "wifi2", "wifi3", "wifi"][n.bars - 1])), el("span", { class: "cut" }, n.name), ...(word ? [el("span", { class: "end" }, word)] : n.secure ? [ic("lock")] : []));
     }
+    /** The cable comes first, also while Wi-Fi is off. Without a socket there is no such row. */
+    function cable() {
+      if (seen?.ethernet == null) return [];
+      const is = seen.ethernet;
+      return [el("button", { class: "row more-row net-row", "data-net": "\0", "aria-label": `Ethernet, ${is ? "connected" : "not connected"}`, onclick: page("network-ethernet") },
+        el("span", { class: "round s fan" + (is ? " on" : "") }, ic("ethernet")), el("span", { class: "cut" }, "Ethernet"), el("span", { class: "end" }, is ? "Connected" : "Not Connected"))];
+    }
     function paint() {
       const grey = (text) => [el("p", { class: "none" }, text)], group = (name, nets) => nets.length ? [caption(name), el("div", { class: "some", role: "group", "aria-label": name }, ...nets.map(row))] : [];
       const looking = !seen || performance.now() - from < 4500, now = JSON.stringify([seen, on, looking, way]);
       if (now === was) return;
       was = now;
       const had = list.contains(document.activeElement) ? document.activeElement.dataset.net : null, at = list.querySelector(".some:last-child")?.scrollTop ?? 0;
-      list.replaceChildren(...(seen?.state === "none" ? grey("No Wi-Fi Hardware") : seen?.state === "stopped" ? grey("The Wi-Fi Service Is Not Running") : !on ? [] : seen?.state === "refused" ? [...grey("Windows shows networks only when Location is on."), plain("Location Settings\u2026", page("privacy-location"))]
+      list.replaceChildren(...cable(), ...(seen?.state === "none" ? grey("No Wi-Fi Hardware") : seen?.state === "stopped" ? grey("The Wi-Fi Service Is Not Running") : !on ? [] : seen?.state === "refused" ? [...grey("Windows shows networks only when Location is on."), plain("Location Settings\u2026", page("privacy-location"))]
         : !seen?.nets.length ? grey(looking ? "Looking for Networks\u2026" : "No Networks Found") : [...group(known().length === 1 ? "Known Network" : "Known Networks", known()), ...group("Other Networks", others())]));
       end.hidden = !list.firstChild;
       const some = list.querySelector(".some:last-child"); if (some) some.scrollTop = at;

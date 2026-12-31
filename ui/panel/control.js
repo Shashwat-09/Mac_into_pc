@@ -155,7 +155,7 @@ export default async function control(ctx) {
       n.querySelector(".switch")?.setAttribute("aria-checked", String(on(name)));
     }
     for (const [name, n] of states) {
-      const net = name === "wifi" && on(name) && s.wifi.ssid;
+      const net = name === "wifi" && on(name) && (s.wifi.ssid || (s.wifi.signal == null && (s.ethernet ? "Ethernet" : "Not Connected")));
       setText(n, !there(name, s) ? "Not available" : !on(name) ? "Off" : net || "On");
       if (net) n.title = net; else n.removeAttribute("title"); // a long one is cut
     }

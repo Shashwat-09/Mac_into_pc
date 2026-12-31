@@ -189,11 +189,13 @@ function showCharge(percent, charging) {
 function showStatus(s) {
   status = s;
   const { wifi, battery: bat, hardware: hw, media } = s;
-  $("wifi").hidden = !wifi?.available;
-  if (wifi?.available) {
-    const n = wifi.signal ?? 100;
-    setText($("waves"), glyph(!wifi.on ? "wifioff" : n < 25 ? "wifi1" : n < 50 ? "wifi2" : n < 75 ? "wifi3" : "wifi"));
-    tell("wifi", wifi.on ? `Wi-Fi, ${wifi.ssid ?? "on"}` : "Wi-Fi off");
+  // The same signs and words as in app/src/native/bar/words.rs: a cable comes first.
+  $("wifi").hidden = !wifi?.available && !s.ethernet;
+  if (!$("wifi").hidden) {
+    const n = wifi?.signal ?? 100, idle = !s.ethernet && wifi.on && !wifi.ssid && wifi.signal == null;
+    setText($("waves"), glyph(s.ethernet ? "ethernet" : !wifi.on ? "wifioff" : n < 25 ? "wifi1" : n < 50 ? "wifi2" : n < 75 ? "wifi3" : "wifi"));
+    $("waves").style.opacity = idle ? .4 : "";
+    tell("wifi", s.ethernet ? "Ethernet, connected" : !wifi.on ? "Wi-Fi off" : idle ? "Wi-Fi, not connected" : `Wi-Fi, ${wifi.ssid ?? "on"}`);
   }
   $("battery").hidden = !bat;
   if (bat) {

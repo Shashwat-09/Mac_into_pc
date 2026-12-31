@@ -15,6 +15,7 @@ pub mod glassy;
 pub mod hook;
 pub mod lens;
 pub mod lights;
+pub mod opened;
 mod pump;
 pub mod shot;
 pub mod small_places;

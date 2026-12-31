@@ -26,7 +26,7 @@ impl Drawn {
             Part::Tray(i) => self.icons().get(i).map(|t| orders::tray_hint(t).to_string()).unwrap_or_default(),
             Part::More => "All tray icons".into(),
             Part::Battery => st.and_then(|s| s.battery.as_ref()).map(words::battery).unwrap_or_default(),
-            Part::Wifi => st.map(|s| words::wifi(&s.wifi)).unwrap_or_default(),
+            Part::Wifi => st.map(|s| words::linked(&s.wifi, s.ethernet)).unwrap_or_default(),
             Part::Moon => "Do Not Disturb is on".into(),
             Part::Search => "Search".into(),
             Part::Control => if st.is_some_and(|s| s.awake) { "Control Center, keep awake is on".into() } else { "Control Center".into() },

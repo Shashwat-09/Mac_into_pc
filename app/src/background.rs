@@ -132,6 +132,7 @@ fn watch(app: &AppHandle) {
                 (tx, rx, later) = (Some(new_tx), new_rx, Some(Instant::now() + Duration::from_secs(30)));
             }
         }
+        vt_win::opened::set(opens_large(app));
         let wait = Duration::from_millis(if again { 350 } else { 1500 });
         let event = match rx.recv_timeout(wait) {
             Ok(e) => Some(e),
@@ -158,6 +159,13 @@ fn watch(app: &AppHandle) {
         }
         again = event.is_some();
     }
+}
+
+/// Whether apps open in full size: not before Start, and nothing of the kind in safe mode.
+pub fn opens_large(app: &AppHandle) -> bool {
+    let st = app.state::<AppState>();
+    let s = lock(&st.settings);
+    !st.safe && s.welcomed && s.open_large
 }
 
 /// The window in front is on the primary monitor, where the bars are.

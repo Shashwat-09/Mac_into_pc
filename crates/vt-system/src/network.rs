@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 use windows::core::{GUID, PCWSTR};
 use windows::Devices::Radios::{Radio, RadioAccessStatus, RadioKind, RadioState};
 use windows::Win32::Foundation::HANDLE;
+use windows::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, IF_TYPE_ETHERNET_CSMACD, MIB_IF_ROW2, MIB_IF_TABLE2};
+use windows::Win32::NetworkManagement::Ndis::{IfOperStatusUp, NdisPhysicalMedium802_3, NdisPhysicalMediumUnspecified};
 use windows::Win32::NetworkManagement::WiFi::{
     dot11_BSS_type_infrastructure, dot11_radio_state_on, wlan_connection_mode_profile, wlan_interface_state_associating,
     wlan_interface_state_authenticating, wlan_interface_state_connected, wlan_interface_state_discovering, wlan_interface_state_not_ready,
@@ -143,6 +145,29 @@ fn read_wifi() -> Option<Wifi> {
     Some(wifi)
 }
 
+// ---------- the cable ----------
+/// Whether a network cable is connected. None: there is no socket for one.
+pub fn ethernet() -> Option<bool> {
+    let mut table: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
+    if unsafe { GetIfTable2(&mut table) }.is_err() || table.is_null() { return None; }
+    let found = unsafe {
+        let first = (&raw const (*table).Table).cast::<MIB_IF_ROW2>();
+        cable((0..(*table).NumEntries as usize).map(|i| &*first.add(i)))
+    };
+    unsafe { FreeMibTable(table.cast()) };
+    found
+}
+/// Of all that Windows calls Ethernet only real sockets, also one on USB: no virtual machine, no VPN, no Bluetooth, and not the filters that
+/// Windows lists over each adapter.
+fn cable<'a>(rows: impl Iterator<Item = &'a MIB_IF_ROW2>) -> Option<bool> {
+    const HARDWARE: u8 = 1;
+    const FILTER: u8 = 2;
+    rows.filter(|r| r.Type == IF_TYPE_ETHERNET_CSMACD && r.InterfaceAndOperStatusFlags._bitfield & (HARDWARE | FILTER) == HARDWARE)
+        .filter(|r| [NdisPhysicalMedium802_3, NdisPhysicalMediumUnspecified].contains(&r.PhysicalMediumType))
+        .map(|r| r.OperStatus == IfOperStatusUp)
+        .reduce(|a, b| a || b)
+}
+
 // ---------- the networks in reach ----------
 /// One row: every station with this name. bars: 1 to 4. profile: the name under which Windows keeps it, "" when it does not.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -159,9 +184,9 @@ pub enum Reach {
     Refused,
     On,
 }
-/// busy: Windows is connecting just now.
+/// busy: Windows is connecting just now. ethernet: as `ethernet()`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
-pub struct Around { pub state: Reach, pub busy: bool, pub nets: Vec<Net> }
+pub struct Around { pub state: Reach, pub busy: bool, pub nets: Vec<Net>, pub ethernet: Option<bool> }
 
 /// The same steps as the sign in the menu bar.
 pub fn bars(signal: u32) -> u8 { match signal { ..=24 => 1, 25..=49 => 2, 50..=74 => 3, _ => 4 } }
@@ -218,14 +243,15 @@ impl Wlan {
 impl Air for Wlan {
     fn around(&mut self) -> Around {
         const DENIED: u32 = 5;
-        let Some(adapter) = self.adapter() else { return Around::default() };
+        let ethernet = ethernet();
+        let Some(adapter) = self.adapter() else { return Around { ethernet, ..Default::default() } };
         let (id, state) = (&adapter.InterfaceGuid, adapter.isState);
-        if !self.radio_on(id).unwrap_or(state != wlan_interface_state_not_ready) { return Around { state: Reach::Off, ..Default::default() }; }
+        if !self.radio_on(id).unwrap_or(state != wlan_interface_state_not_ready) { return Around { state: Reach::Off, ethernet, ..Default::default() }; }
         let busy = [wlan_interface_state_associating, wlan_interface_state_authenticating, wlan_interface_state_discovering].contains(&state);
         match self.list(id) {
-            Err(DENIED) => Around { state: Reach::Refused, ..Default::default() },
+            Err(DENIED) => Around { state: Reach::Refused, ethernet, ..Default::default() },
             // Anything else passes: just after the switch the adapter is not ready yet.
-            list => Around { state: Reach::On, busy, nets: merged(list.unwrap_or_default()) },
+            list => Around { state: Reach::On, busy, nets: merged(list.unwrap_or_default()), ethernet },
         }
     }
     fn scan(&mut self) { if let Some(a) = self.adapter() { unsafe { WlanScan(self.0, &a.InterfaceGuid, None, None, None) }; } }
@@ -236,10 +262,11 @@ impl Air for Wlan {
         unsafe { WlanConnect(self.0, &a.InterfaceGuid, &how, std::ptr::null()) == 0 }
     }
 }
-const STOPPED: Around = Around { state: Reach::Stopped, busy: false, nets: vec![] };
+/// The cable does not need the service.
+fn stopped() -> Around { Around { state: Reach::Stopped, ethernet: ethernet(), ..Default::default() } }
 /// The list that Windows has now. scan: and it looks anew. It waits for the service: worker threads only.
 pub fn around(scan: bool) -> Around {
-    let Some(mut air) = Wlan::open() else { return STOPPED };
+    let Some(mut air) = Wlan::open() else { return stopped() };
     let now = air.around();
     if scan && now.state == Reach::On { air.scan(); }
     now
@@ -287,7 +314,7 @@ impl Way {
     }
 }
 fn follow<A: Air>(open: impl FnOnce() -> Option<A>, pace: Pace, asked: &Receiver<Ask>, told: impl Fn(News)) {
-    let Some(mut air) = open() else { return told(News { around: STOPPED, ..News::default() }) };
+    let Some(mut air) = open() else { return told(News { around: stopped(), ..News::default() }) };
     let (mut from, mut search, mut way) = (Instant::now(), true, None::<Way>);
     loop {
         let around = air.around();
@@ -340,6 +367,41 @@ fn switch(kind: RadioKind, on: bool) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::NetworkManagement::Ndis::{IfOperStatusDown, NdisPhysicalMediumBluetooth, NdisPhysicalMediumNative802_11};
+
+    #[test]
+    fn a_cable_is_seen_only_in_a_real_socket() {
+        // kind of adapter, hardware (1) or a filter over it (2), medium, connected
+        let row = |kind: u32, flags: u8, medium, up: bool| {
+            let mut r = MIB_IF_ROW2 { Type: kind, PhysicalMediumType: medium, ..Default::default() };
+            r.InterfaceAndOperStatusFlags._bitfield = flags;
+            r.OperStatus = if up { IfOperStatusUp } else { IfOperStatusDown };
+            r
+        };
+        const ETHERNET: u32 = IF_TYPE_ETHERNET_CSMACD;
+        let (socket, free) = (row(ETHERNET, 1 | 4, NdisPhysicalMedium802_3, true), row(ETHERNET, 1 | 4, NdisPhysicalMedium802_3, false));
+        let others = [
+            row(ETHERNET, 0, NdisPhysicalMediumUnspecified, true),   // a virtual machine
+            row(ETHERNET, 1 | 2, NdisPhysicalMedium802_3, true),     // a filter over the socket
+            row(ETHERNET, 1, NdisPhysicalMediumBluetooth, true),     // the network of a phone over Bluetooth
+            row(71, 1, NdisPhysicalMediumNative802_11, true),        // Wi-Fi
+            row(53, 0, NdisPhysicalMediumUnspecified, true),         // a VPN
+        ];
+        assert_eq!(cable(others.iter()), None);
+        assert_eq!(cable(others.iter().chain([&free])), Some(false));
+        assert_eq!(cable(others.iter().chain([&free, &socket])), Some(true));
+        assert_eq!(cable([&socket, &free].into_iter()), Some(true));
+        assert_eq!(cable([].into_iter()), None);
+    }
+
+    /// `cargo test -p vt-system cable_of_this_pc -- --ignored --nocapture`: compare it with the network settings of Windows.
+    #[test]
+    #[ignore = "depends on the PC"]
+    fn cable_of_this_pc() {
+        let t = std::time::Instant::now();
+        let all: Vec<_> = (0..100).map(|_| ethernet()).collect();
+        println!("cable: {:?}, {:?} each", all[0], t.elapsed() / 100);
+    }
 
     #[test]
     fn network_names() {
@@ -400,7 +462,7 @@ mod tests {
     const FAST: Pace = Pace { search: [Duration::from_millis(20), Duration::from_millis(40), Duration::from_millis(60)], later: Duration::from_millis(80), joining: Duration::from_millis(10), patience: Duration::from_millis(300) };
     fn list(t: &Arc<Told>) -> Watch { let (a, b) = (t.clone(), t.clone()); watch_with(move || { a.opened.fetch_add(1, SeqCst); Some(Fake(a)) }, FAST, move |n| b.news.lock().unwrap().push(n)).unwrap() }
     fn soon(what: &str, f: impl Fn() -> bool) { let t = Instant::now(); while !f() { assert!(t.elapsed().as_secs() < 5, "{what}"); std::thread::sleep(Duration::from_millis(2)); } }
-    fn told() -> Arc<Told> { let t = Arc::new(Told::default()); *t.now.lock().unwrap() = Around { state: Reach::On, busy: false, nets: merged(vec![net("Attic", 80, true), net("Barn", 60, true), net("Cafe", 90, false)]) }; t }
+    fn told() -> Arc<Told> { let t = Arc::new(Told::default()); *t.now.lock().unwrap() = Around { state: Reach::On, busy: false, ethernet: None, nets: merged(vec![net("Attic", 80, true), net("Barn", 60, true), net("Cafe", 90, false)]) }; t }
 
     #[test]
     fn an_open_list_is_read_again_and_a_closed_one_leaves_nothing() {
@@ -426,7 +488,7 @@ mod tests {
         let b = t.clone();
         t.news.lock().unwrap().clear();
         let _w = watch_with(|| None::<Fake>, FAST, move |n| b.news.lock().unwrap().push(n)).unwrap();
-        soon("told", || *t.news.lock().unwrap() == [News { around: STOPPED, ..News::default() }]);
+        soon("told", || *t.news.lock().unwrap() == [News { around: stopped(), ..News::default() }]);
     }
 
     #[test]

@@ -18,7 +18,7 @@ fn code(name: &str) -> Option<u32> {
         "download" => 0xEBD3, "home" => 0xE80F, "clear" => 0xE894, "minus" => 0xE738, "zoom" => 0xE502, "sidebar" => 0xE503, "grid" => 0xE504, "list" => 0xEA37, "windows" => 0xE505, "dock" => 0xE506,
         "menubar" => 0xE507, "palette" => 0xE790, "sparkle" => 0xE508, "link" => 0xE71B, "camera" => 0xE722, "message" => 0xE8BD, "mail" => 0xE715, "phone" => 0xE717, "mic" => 0xE720, "memory" => 0xE964,
         "gpu" => 0xE509, "island" => 0xE50A, "hand" => 0xE50B, "gamepad" => 0xE7FC, "briefcase" => 0xE821, "code" => 0xE943, "book" => 0xE82D, "wrench" => 0xE90F, "dollar" => 0xE50C, "network" => 0xE968,
-        "info" => 0xE946, "warn" => 0xE7BA, "left" => 0xE76B, "bolt" => 0xE945, "darkmode" => 0xE50D, "cup" => 0xE50E, "forward" => 0xE72A, "reload" => 0xE72C, "arrowup" => 0xE74A, "expand" => 0xE740,
+        "info" => 0xE946, "warn" => 0xE7BA, "left" => 0xE76B, "bolt" => 0xE945, "darkmode" => 0xE50D, "cup" => 0xE50E, "ethernet" => 0xE50F, "forward" => 0xE72A, "reload" => 0xE72C, "arrowup" => 0xE74A, "expand" => 0xE740,
         "zoomin" => 0xE8A3, "zoomout" => 0xE71F, "store" => 0xE719, "print" => 0xE749, "save" => 0xE74E, "saveas" => 0xE792, "smile" => 0xE76E, "paste" => 0xE77F, "newwindow" => 0xE78B, "undo" => 0xE7A7,
         "redo" => 0xE7A6, "help" => 0xE897, "columns" => 0xE89F, "selectall" => 0xE8B3, "cut" => 0xE8C6, "newfolder" => 0xE8F4, "leftside" => 0xE90C, "rightside" => 0xE90D, "maximize" => 0xE922,
         "enter" => 0xE751,

@@ -97,8 +97,9 @@ function status(v) {
   if (!v) return;
   last = v;
   const w = v.wifi, m = wanted ? v.media : null, n = w?.signal ?? 100;
-  show("wifi", !!w?.available);
-  if (w?.available) { set("wifi", glyph(!w.on ? "wifioff" : n < 25 ? "wifi1" : n < 50 ? "wifi2" : n < 75 ? "wifi3" : "wifi")); $("wifi").setAttribute("aria-label", w.on ? "Wi-Fi on" : "Wi-Fi off"); }
+  show("wifi", !!w?.available || !!v.ethernet);
+  if (v.ethernet) { set("wifi", glyph("ethernet")); $("wifi").setAttribute("aria-label", "Ethernet connected"); }
+  else if (w?.available) { set("wifi", glyph(!w.on ? "wifioff" : n < 25 ? "wifi1" : n < 50 ? "wifi2" : n < 75 ? "wifi3" : "wifi")); $("wifi").setAttribute("aria-label", w.on ? "Wi-Fi on" : "Wi-Fi off"); }
   show("music", !!(m?.title || m?.app));
   if ($("music").hidden) return;
   set("song", m.title || m.app); if (!failed) set("artist", m.artist || (m.title ? m.app : "") || "");

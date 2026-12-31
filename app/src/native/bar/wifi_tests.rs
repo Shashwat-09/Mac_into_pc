@@ -28,7 +28,7 @@ fn net(name: &str, bars: u8, known: bool) -> Net { Net { name: name.into(), bars
 /// `known` of them known, the first one called Attic; `others` others.
 fn on(known: usize, others: usize) -> Around {
     let mine = ["Attic", "Studio Upstairs", "Summer House"].iter().take(known).enumerate().map(|(i, n)| net(n, 4 - i as u8, true));
-    Around { state: Reach::On, busy: false, nets: merged(mine.chain(NAMES.iter().take(others).enumerate().map(|(i, n)| net(n, 4 - (i / 4) as u8, false))).collect()) }
+    Around { state: Reach::On, busy: false, ethernet: None, nets: merged(mine.chain(NAMES.iter().take(others).enumerate().map(|(i, n)| net(n, 4 - (i / 4) as u8, false))).collect()) }
 }
 fn with(mut a: Around, name: &str) -> Around { for n in &mut a.nets { n.connected = n.name == name; } a.nets = merged(a.nets); a }
 fn of(state: Reach) -> Around { Around { state, ..Around::default() } }
@@ -57,6 +57,13 @@ fn the_sheet_says_what_there_is() {
     let all = of_state(on(2, 3), false);
     assert_eq!((all[2].as_str(), all[4].as_str(), all[8].as_str()), ("Known Networks", "Studio Upstairs, secured, 3 of 4 bars", "Corner Bakery Guests, 4 of 4 bars"));
     assert_eq!(of_state(on(0, 1), false)[2], "Other Networks");
+    // The cable comes first and does not need Wi-Fi.
+    let cable = |state, c| Around { ethernet: Some(c), ..of(state) };
+    assert_eq!(of_state(cable(Reach::Off, true), false), ["Wi-Fi", "Wi-Fi", "Ethernet, connected", end]);
+    assert_eq!(of_state(cable(Reach::None, true), false), ["Wi-Fi", "Ethernet, connected", NO_HARDWARE, end]);
+    assert_eq!(of_state(cable(Reach::On, false), false), ["Wi-Fi", "Wi-Fi", "Ethernet, not connected", NOTHING, end]);
+    let both = of_state(Around { ethernet: Some(true), ..with(on(1, 1), "Attic") }, false);
+    assert_eq!(both[2..5], ["Ethernet, connected", "Known Network", "Attic, connected, secured, 4 of 4 bars"]);
 }
 
 #[test]
@@ -64,7 +71,8 @@ fn eight_others_are_seen_and_every_part_can_be_reached() {
     let high = |known, others| plan(&on(known, others), true, false, 1000.);
     assert_eq!((plan(&of(Reach::Off), false, false, 1000.).h, high(1, 8).h, high(1, 14).h), (75., 75. + 11. + 44. + 9. * 32., 75. + 11. + 44. + 9. * 32.));
     assert!(high(1, 14).tall - high(1, 14).list.h == 6. * ROW && plan(&on(3, 14), true, false, 300.).h == 300., "never beyond the screen");
-    let mut s = air(on(1, 14));
+    assert_eq!(plan(&Around { ethernet: Some(true), ..of(Reach::Off) }, false, false, 1000.).h, 75. + 11. + 32.);
+    let mut s = air(Around { ethernet: Some(false), ..on(1, 14) });
     for (p, r) in s.spots() {
         let (x, y) = r.mid();
         let seen = !matches!(p, Spot::Net(_)) || s.plan.list.has(x, y);
@@ -72,7 +80,7 @@ fn eight_others_are_seen_and_every_part_can_be_reached() {
     }
     // The keys go through all of them and bring each into sight.
     let n = s.spots().len();
-    assert_eq!(n, 17);
+    assert_eq!(n, 18);
     let mut been = vec![];
     for _ in 0..n {
         s.step(1);
@@ -88,6 +96,8 @@ fn eight_others_are_seen_and_every_part_can_be_reached() {
     assert!(s.scroll > 100. && s.names().iter().filter(|n| n.here).count() == 1 && s.names().iter().any(|n| n.here && n.text.starts_with("Quarry House")));
     s.step(i32::MIN);
     s.step(1);
+    assert_eq!((s.hot, s.scroll), (Some(Spot::Cable), 0.));
+    s.step(1);
     assert_eq!(s.scroll, 0., "the head comes along");
 }
 
@@ -99,6 +109,7 @@ fn a_click_joins_a_known_one_and_sends_the_others_to_windows() {
     assert_eq!((of(&s, "Attic"), of(&s, "Studio Upstairs"), of(&s, "Nowhere")), (Do::Nothing, Do::Join("Studio Upstairs".into()), Do::Nothing));
     assert_eq!(of(&s, "Blue Door"), open("ms-availablenetworks:", "The list of networks could not open."));
     assert_eq!(s.choose(Spot::More), open("ms-settings:network-wifi", "Wi-Fi Settings could not open."));
+    assert_eq!(s.choose(Spot::Cable), open("ms-settings:network-ethernet", "Ethernet Settings could not open."));
     assert_eq!((s.choose(Spot::Place), s.choose(Spot::Switch)), (open("ms-settings:privacy-location", "Location Settings could not open."), Do::Flip(false)));
     s.l.news.joining = Some(("Studio Upstairs".into(), false));
     assert_eq!(of(&s, "Studio Upstairs"), Do::Nothing, "it is on its way");
@@ -134,7 +145,7 @@ fn part_wifi_sheet() {
     let s = vt_draw::open(Look2 { title: "Mac_into_pc menu bar", topmost: true, through: false, focusable: false, class: "MacIntoPcMenuBar" }, move |s| Bar::new(ours, s.clone(), set, Default::default())).unwrap();
     let (k, h) = (f64::from(s.scale()), s.hwnd());
     s.send(Told::Word(Word::Place { area: Rect { x: 0, y: 0, w: (1500. * k) as i32, h: (34. * k) as i32 }, scale: k }));
-    s.send(Told::Status(Box::new(Status { wifi: Wifi { available: true, on: true, ssid: None, signal: None }, battery: Some(Battery { percent: 64, charging: false, minutes_left: None }), hardware: None, awake: false, media: None })));
+    s.send(Told::Status(Box::new(Status { wifi: Wifi { available: true, on: true, ssid: None, signal: Some(80) }, ethernet: None, battery: Some(Battery { percent: 64, charging: false, minutes_left: None }), hardware: None, awake: false, media: None })));
     s.send(Told::Word(Word::Show(true)));
     soon("the bar shows", || window("MacIntoPcMenuBar") != 0);
     rest(400);
@@ -204,7 +215,8 @@ fn pictures() {
     let dir = std::env::var("BAR").expect("BAR");
     let wall = vt_draw::Image::decode(&std::fs::read(format!("{dir}/walls/wall.png")).unwrap()).unwrap();
     std::fs::create_dir_all(format!("{dir}/wifi")).unwrap();
-    let all: [(&str, Around, bool); 9] = [
+    let all: [(&str, Around, bool); 12] = [
+        ("cable", Around { ethernet: Some(true), ..on(1, 3) }, false), ("no-cable", Around { ethernet: Some(false), ..with(on(2, 4), "Attic") }, false), ("only-cable", Around { ethernet: Some(true), ..of(Reach::None) }, false),
         ("connected", with(on(2, 4), "Attic"), false), ("known", on(1, 3), false), ("off", of(Reach::Off), false), ("looking", of(Reach::On), true), ("none", of(Reach::On), false),
         ("refused", of(Reach::Refused), false), ("many", with(on(1, 14), "Attic"), false), ("scrolled", with(on(1, 14), "Attic"), false), ("joining", on(3, 2), false),
     ];

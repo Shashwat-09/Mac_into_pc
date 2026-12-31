@@ -10,7 +10,7 @@ fn icon(i: usize) -> TrayIcon { TrayIcon { id: format!("t{i}"), tip: "One\nTwo".
 pub fn full() -> Drawn {
     let mut d = Drawn::new(set(), Look { bar_color: None, dark: true, wallpaper: 1 });
     d.status = Some(Status {
-        wifi: Wifi { available: true, on: true, ssid: Some("Home 5G".into()), signal: Some(82) }, battery: Some(Battery { percent: 64, charging: false, minutes_left: None }),
+        wifi: Wifi { available: true, on: true, ssid: Some("Home 5G".into()), signal: Some(82) }, ethernet: None, battery: Some(Battery { percent: 64, charging: false, minutes_left: None }),
         hardware: Some(Hardware { cpu: 17, mem_percent: 61, ..Hardware::default() }), awake: false, media: Some("Playing: Night Drive".into()),
     });
     d.sky = Some(Sky { temp: 21.4, code: 2, day: true, place: "Rajkot".into() });
@@ -45,6 +45,24 @@ fn it_shows_what_the_settings_and_the_window_in_front_ask_for() {
     d.set.app_menus = true;
     d.fit();
     assert!(has(&d, Part::Menu(View::File)) && !has(&d, Part::Menu(View::View)));
+}
+
+/// CABLE: a folder; it gets the bar with a network cable, with Wi-Fi, and with Wi-Fi that is not connected, dark and light.
+#[test]
+#[ignore = "writes pictures"]
+fn the_cable() {
+    let dir = std::env::var("CABLE").expect("CABLE");
+    for (name, dark) in [("dark", true), ("light", false)] {
+        for (of, ethernet, ssid, signal) in [("cable", Some(true), None, None), ("wifi", Some(false), Some("Attic"), Some(90)), ("idle", None, None, None)] {
+            let mut d = full();
+            (d.set.skin, d.set.theme) = ("solid".into(), if dark { "dark" } else { "light" }.into());
+            let s = d.status.as_mut().unwrap();
+            (s.ethernet, s.wifi.available, s.wifi.on, s.wifi.ssid, s.wifi.signal) = (ethernet, true, true, ssid.map(Into::into), signal);
+            d.scale = 3.;
+            d.fit();
+            render(1707., BAR, 3., |c| { d.paint(c, 1e9); }).save_png(format!("{dir}/{name}-{of}.png")).unwrap();
+        }
+    }
 }
 
 /// MOON: a folder; it gets the bar with the moon and without it, dark and light.

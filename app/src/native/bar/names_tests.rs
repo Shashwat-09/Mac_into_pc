@@ -27,7 +27,7 @@ fn part_bar() {
     let (k, h) = (f64::from(s.scale()), s.hwnd());
     s.send(Told::Word(Word::Place { area: Rect { x: 0, y: 0, w: (1500. * k) as i32, h: (34. * k) as i32 }, scale: k }));
     s.send(Told::Status(Box::new(Status {
-        wifi: Wifi { available: true, on: true, ssid: Some("Home".into()), signal: Some(80) }, battery: Some(Battery { percent: 64, charging: true, minutes_left: None }),
+        wifi: Wifi { available: true, on: true, ssid: Some("Home".into()), signal: Some(80) }, ethernet: Some(false), battery: Some(Battery { percent: 64, charging: true, minutes_left: None }),
         hardware: Some(Hardware { cpu: 17, mem_percent: 61, ..Default::default() }), awake: true, media: Some("Playing: Night Drive, The Long Weekend".into()),
     })));
     s.send(Told::Sky(Some(Sky { temp: 21.4, code: 2, day: true, place: "Rajkot".into() })));

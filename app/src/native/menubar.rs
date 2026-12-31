@@ -124,7 +124,7 @@ pub fn start(app: &AppHandle) {
 /// How much tint the menus have: the slider "Liquid Glass".
 fn amount(s: &Set) { menu::set_amount(if s.skin == "smoke" { 0.82 } else { s.glass_amount / 100. }); }
 fn small(s: &vt_system::Status) -> Status {
-    Status { wifi: s.wifi.clone(), battery: s.battery.clone(), hardware: Some(s.hardware.clone()), awake: s.keep_awake, media: s.media.as_ref().map(words::media) }
+    Status { wifi: s.wifi.clone(), ethernet: s.ethernet, battery: s.battery.clone(), hardware: Some(s.hardware.clone()), awake: s.keep_awake, media: s.media.as_ref().map(words::media) }
 }
 
 /// The same events as the page: only read, and passed on.

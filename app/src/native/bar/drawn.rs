@@ -38,8 +38,9 @@ impl Set {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 pub struct Look { pub bar_color: Option<[u8; 3]>, pub dark: bool, pub wallpaper: u32 }
 /// `status-changed`, the same. `media`: its hint.
+/// `ethernet`: whether a cable is connected.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Status { pub wifi: Wifi, pub battery: Option<Battery>, pub hardware: Option<Hardware>, pub awake: bool, pub media: Option<String> }
+pub struct Status { pub wifi: Wifi, pub ethernet: Option<bool>, pub battery: Option<Battery>, pub hardware: Option<Hardware>, pub awake: bool, pub media: Option<String> }
 /// The sign at the far left: ours or a picture of the icon pack, or a plain shape that takes the ink of the bar.
 pub enum Logo { Picture(Image), Shape(Image) }
 
@@ -147,7 +148,7 @@ impl Drawn {
             numbers: self.numbers().map(|h| 27. + ["CPU ", "RAM "].iter().zip([h.cpu, h.mem_percent]).map(|(n, v)| up(c.measure(n, &FIGURES) + c.measure(&format!("{v}%"), &BOLD), k)).sum::<f64>()),
             weather: self.weather().map(|s| 16. + 17. + 5. + wide(&s.degrees(self.set.fahrenheit), &CLOCK)),
             tray: self.icons().len(), moon: self.quiet, battery: self.battery().is_some(), percent: self.battery().filter(|_| self.set.bar_percent).map(|b| wide(&format!("{}%", b.percent), &FIGURES)),
-            wifi: self.status.as_ref().is_some_and(|s| s.wifi.available), clock: title(&self.clock, &CLOCK),
+            wifi: self.status.as_ref().is_some_and(|s| s.wifi.available || s.ethernet == Some(true)), clock: title(&self.clock, &CLOCK),
         };
         fit::plan(&want, |w| {
             let all = c.broken(self.note.as_deref().unwrap_or(""), &NOTE, w as f32, 9);
@@ -252,7 +253,10 @@ impl Drawn {
             Part::Search => sign(c, "search", 16.),
             Part::Moon => sign(c, "moon", 16.),
             Part::More => sign(c, "chevron", 10.),
-            Part::Wifi => if let Some(s) = &self.status { sign(c, words::waves(&s.wifi), 20.); },
+            Part::Wifi => if let Some(s) = &self.status {
+                let (name, faint) = words::link(&s.wifi, s.ethernet);
+                self.sign(c, &w, name, 20., cx, cy, if faint { ink.a(0.4) } else { ink });
+            },
             Part::Control => {
                 if self.status.as_ref().is_some_and(|s| s.awake) {
                     let dark = self.sides.is_none_or(|s| s[1].bright);

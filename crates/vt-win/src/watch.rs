@@ -1,4 +1,4 @@
-use crate::{pump, sys, windows_list};
+use crate::{opened, pump, sys, windows_list};
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -127,7 +127,9 @@ impl State {
             EVENT_SYSTEM_FOREGROUND => {
                 if !self.known.contains(&raw) && self.learn(h) {
                     self.send(WinEvent::List);
+                    opened::came(h);
                 }
+                opened::front();
                 self.send(WinEvent::Foreground);
             }
             EVENT_OBJECT_NAMECHANGE => {
@@ -140,8 +142,10 @@ impl State {
             }
             EVENT_OBJECT_SHOW | EVENT_OBJECT_UNCLOAKED => {
                 // Most of these are buttons, menus and tooltips.
+                let new = !self.known.contains(&raw);
                 if unsafe { GetAncestor(h, GA_ROOT) } == h && self.learn(h) {
                     self.send(WinEvent::List);
+                    if new { opened::came(h); }
                 }
             }
             EVENT_OBJECT_HIDE | EVENT_OBJECT_CLOAKED => {

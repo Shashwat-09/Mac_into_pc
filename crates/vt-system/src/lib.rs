@@ -35,6 +35,8 @@ pub struct Media {
 pub struct Status {
     pub battery: Option<Battery>, pub wifi: Wifi, pub bluetooth: Bluetooth, pub volume: Option<Volume>,
     pub brightness: Option<u8>, pub dark_mode: bool, pub keep_awake: bool, pub hardware: Hardware, pub media: Option<Media>,
+    /// Whether a network cable is connected.
+    pub ethernet: Option<bool>,
 }
 /// Everything at once. A part that fails comes back as its default/None, never an error.
 pub fn status() -> Status {
@@ -62,6 +64,7 @@ fn gather(parts: &Parts) -> Status {
         dark_mode: display::dark_mode(),
         keep_awake: power::keep_awake(),
         hardware: power::hardware(),
+        ethernet: network::ethernet(),
         wifi: parts.wifi.wait(wifi, deadline),
         bluetooth: parts.bluetooth.wait(bluetooth, deadline),
         volume: parts.volume.wait(volume, deadline),
@@ -134,7 +137,7 @@ mod tests {
     #[test]
     fn status_as_json() {
         let json = serde_json::to_value(Status::default()).unwrap_or_default();
-        for key in ["battery", "wifi", "bluetooth", "volume", "brightness", "dark_mode", "keep_awake", "hardware", "media"] {
+        for key in ["battery", "wifi", "bluetooth", "volume", "brightness", "dark_mode", "keep_awake", "hardware", "media", "ethernet"] {
             assert!(json.get(key).is_some(), "{key}");
         }
     }

@@ -174,8 +174,23 @@ fn has_button(ex: u32, owned: impl FnOnce() -> bool) -> bool {
     ex & WS_EX_APPWINDOW.0 != 0 || (ex & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) == 0 && !owned())
 }
 
-fn is_app_window(h: HWND) -> bool {
+pub(crate) fn is_app_window(h: HWND) -> bool {
     is_app_kind(h) && has_title(h) && !is_cloaked(h)
+}
+
+/// It is seen, or would be if nothing lay over it.
+pub(crate) fn on_screen(h: HWND) -> bool {
+    unsafe { IsWindowVisible(h) }.as_bool() && !is_iconic(h) && !is_cloaked(h)
+}
+
+/// The same for all windows of one app, as they stand together in the Dock. Web apps of a browser are apps of their own.
+pub(crate) fn program_of(h: HWND) -> String {
+    let w = describe(h, None);
+    match (w.aumid.is_empty(), w.exe.is_empty()) {
+        (false, _) => w.aumid.to_lowercase(),
+        (_, false) => w.exe.to_lowercase(),
+        _ => format!("process {}", sys::window_ids(h).0),
+    }
 }
 
 /// The window the user sees in front, unless it is the desktop, a shell surface, a bar or a popup of ours.
@@ -693,7 +708,7 @@ fn launch_error(code: isize) -> String {
 // ---------------------------------------------------------------- public: screen
 
 /// Maximized by Windows, or large under a title strip of ours: for the user that is the same.
-fn fills(h: HWND) -> bool {
+pub(crate) fn fills(h: HWND) -> bool {
     unsafe { IsZoomed(h) }.as_bool() || crate::caps::zoomed(sys::raw(h))
 }
 
@@ -1032,8 +1047,8 @@ mod tests {
             for h in [app.h, overlay.h, island.h, dock, finder] { let _ = down(h); }
             assert!(within(1000, || is_iconic(app.h) && is_iconic(finder)), "round {round}: what has a button goes down");
             assert!(within(1400, || (overlay.state(), island.state()) == was && !is_iconic(lone.h)), "round {round}: up again {:?} {:?}", overlay.state(), island.state());
-            sleep(Duration::from_millis(100));
-            assert!(!is_iconic(dock) && is_iconic(app.h) && is_iconic(finder) && crate::upright::is_by_explorer());
+            assert!(within(1400, || !is_iconic(dock) && crate::upright::is_by_explorer()), "round {round}: the Dock");
+            assert!(is_iconic(app.h) && is_iconic(finder));
             for h in [app.h, finder] { let _ = unsafe { ShowWindowAsync(h, SW_RESTORE) }; }
             assert!(within(1000, || !is_iconic(app.h) && !is_iconic(finder)));
             came_up(overlay.h);

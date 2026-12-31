@@ -24,6 +24,8 @@ for n in (1, 2, 3):
 add("wifi", SIGNS["wifi3"], True)
 add("wifioff", slashed(SIGNS["wifi3"]), True)
 add("bluetooth", line((27, 30), (72, 69), (50, 90), (50, 10), (72, 31), (27, 70), w=7))
+# The sign of a cable: what goes to and fro between two ends.
+add("ethernet", union([line((25, 25), (7, 50), (25, 75), w=8), line((75, 25), (93, 50), (75, 75), w=8)] + [disc(x, 50, 5.4) for x in (32, 50, 68)]))
 add("network", union([box(35, 8, 65, 34, 5), box(5, 66, 35, 92, 5), box(65, 66, 95, 92, 5), line((50, 30), (50, 50), w=6.5), line((20, 70), (20, 50), (80, 50), (80, 70), w=6.5)]))
 add("globe", (disc(50, 50, 38.5).ring(6.8) | stroke("M 50 12 C 25 32 25 68 50 88 C 75 68 75 32 50 12 Z", 6.2) | line((15, 37), (85, 37), w=6.2) | line((15, 63), (85, 63), w=6.2)) & disc(50, 50, 41.9))
 LEFT, RIGHT = [line(a, b).grow(17 - W / 2).ring(8) for a, b in (((30, 70), (45, 55)), ((55, 45), (70, 30)))]
